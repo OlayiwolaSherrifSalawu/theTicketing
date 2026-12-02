@@ -1,196 +1,364 @@
-[![GitHub Workflow Status (branch)](https://img.shields.io/github/actions/workflow/status/golang-migrate/migrate/ci.yaml?branch=master)](https://github.com/golang-migrate/migrate/actions/workflows/ci.yaml?query=branch%3Amaster)
-[![GoDoc](https://pkg.go.dev/badge/github.com/golang-migrate/migrate)](https://pkg.go.dev/github.com/golang-migrate/migrate/v4)
-[![Coverage Status](https://img.shields.io/coveralls/github/golang-migrate/migrate/master.svg)](https://coveralls.io/github/golang-migrate/migrate?branch=master)
-[![packagecloud.io](https://img.shields.io/badge/deb-packagecloud.io-844fec.svg)](https://packagecloud.io/golang-migrate/migrate?filter=debs)
-[![Docker Pulls](https://img.shields.io/docker/pulls/migrate/migrate.svg)](https://hub.docker.com/r/migrate/migrate/)
-![Supported Go Versions](https://img.shields.io/badge/Go-1.21%2C%201.22-lightgrey.svg)
-[![GitHub Release](https://img.shields.io/github/release/golang-migrate/migrate.svg)](https://github.com/golang-migrate/migrate/releases)
-[![Go Report Card](https://goreportcard.com/badge/github.com/golang-migrate/migrate/v4)](https://goreportcard.com/report/github.com/golang-migrate/migrate/v4)
+# theTicketing
 
-# migrate
+[![Go](https://github.com/OlayiwolaSherrifSalawu/theTicketing/actions/workflows/go.yml/badge.svg)](https://github.com/OlayiwolaSherrifSalawu/theTicketing/actions/workflows/go.yml)
 
-__Database migrations written in Go. Use as [CLI](#cli-usage) or import as [library](#use-in-your-go-project).__
+An event ticketing platform written in Go. People browse and search events, organizers publish and manage their own events, and attendees book and cancel tickets. Concurrent buyers can never oversell an event.
 
-* Migrate reads migrations from [sources](#migration-sources)
-   and applies them in correct order to a [database](#databases).
-* Drivers are "dumb", migrate glues everything together and makes sure the logic is bulletproof.
-   (Keeps the drivers lightweight, too.)
-* Database drivers don't assume things or try to correct user input. When in doubt, fail.
+The backend is a JSON API built on the standard library's `net/http` router and PostgreSQL. Server-rendered pages use Go templates, htmx and Tailwind, with no client-side framework.
 
-Forked from [mattes/migrate](https://github.com/mattes/migrate)
-
-## Databases
-
-Database drivers run migrations. [Add a new database?](database/driver.go)
-
-* [PostgreSQL](database/postgres)
-* [PGX v4](database/pgx)
-* [PGX v5](database/pgx/v5)
-* [Redshift](database/redshift)
-* [Ql](database/ql)
-* [Cassandra / ScyllaDB](database/cassandra)
-* [SQLite](database/sqlite)
-* [SQLite3](database/sqlite3) ([todo #165](https://github.com/mattes/migrate/issues/165))
-* [SQLCipher](database/sqlcipher)
-* [MySQL / MariaDB](database/mysql)
-* [Neo4j](database/neo4j)
-* [MongoDB](database/mongodb)
-* [CrateDB](database/crate) ([todo #170](https://github.com/mattes/migrate/issues/170))
-* [Shell](database/shell) ([todo #171](https://github.com/mattes/migrate/issues/171))
-* [Google Cloud Spanner](database/spanner)
-* [CockroachDB](database/cockroachdb)
-* [YugabyteDB](database/yugabytedb)
-* [ClickHouse](database/clickhouse)
-* [Firebird](database/firebird)
-* [MS SQL Server](database/sqlserver)
-* [rqlite](database/rqlite)
-
-### Database URLs
-
-Database connection strings are specified via URLs. The URL format is driver dependent but generally has the form: `dbdriver://username:password@host:port/dbname?param1=true&param2=false`
-
-Any [reserved URL characters](https://en.wikipedia.org/wiki/Percent-encoding#Percent-encoding_reserved_characters) need to be escaped. Note, the `%` character also [needs to be escaped](https://en.wikipedia.org/wiki/Percent-encoding#Percent-encoding_the_percent_character)
-
-Explicitly, the following characters need to be escaped:
-`!`, `#`, `$`, `%`, `&`, `'`, `(`, `)`, `*`, `+`, `,`, `/`, `:`, `;`, `=`, `?`, `@`, `[`, `]`
-
-It's easiest to always run the URL parts of your DB connection URL (e.g. username, password, etc) through an URL encoder. See the example Python snippets below:
-
-```bash
-$ python3 -c 'import urllib.parse; print(urllib.parse.quote(input("String to encode: "), ""))'
-String to encode: FAKEpassword!#$%&'()*+,/:;=?@[]
-FAKEpassword%21%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3D%3F%40%5B%5D
-$ python2 -c 'import urllib; print urllib.quote(raw_input("String to encode: "), "")'
-String to encode: FAKEpassword!#$%&'()*+,/:;=?@[]
-FAKEpassword%21%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3D%3F%40%5B%5D
-$
-```
-
-## Migration Sources
-
-Source drivers read migrations from local or remote sources. [Add a new source?](source/driver.go)
-
-* [Filesystem](source/file) - read from filesystem
-* [io/fs](source/iofs) - read from a Go [io/fs](https://pkg.go.dev/io/fs#FS)
-* [Go-Bindata](source/go_bindata) - read from embedded binary data ([jteeuwen/go-bindata](https://github.com/jteeuwen/go-bindata))
-* [pkger](source/pkger) - read from embedded binary data ([markbates/pkger](https://github.com/markbates/pkger))
-* [GitHub](source/github) - read from remote GitHub repositories
-* [GitHub Enterprise](source/github_ee) - read from remote GitHub Enterprise repositories
-* [Bitbucket](source/bitbucket) - read from remote Bitbucket repositories
-* [Gitlab](source/gitlab) - read from remote Gitlab repositories
-* [AWS S3](source/aws_s3) - read from Amazon Web Services S3
-* [Google Cloud Storage](source/google_cloud_storage) - read from Google Cloud Platform Storage
-
-## CLI usage
-
-* Simple wrapper around this library.
-* Handles ctrl+c (SIGINT) gracefully.
-* No config search paths, no config files, no magic ENV var injections.
-
-__[CLI Documentation](cmd/migrate)__
-
-### Basic usage
-
-```bash
-$ migrate -source file://path/to/migrations -database postgres://localhost:5432/database up 2
-```
-
-### Docker usage
-
-```bash
-$ docker run -v {{ migration dir }}:/migrations --network host migrate/migrate
-    -path=/migrations/ -database postgres://localhost:5432/database up 2
-```
-
-## Use in your Go project
-
-* API is stable and frozen for this release (v3 & v4).
-* Uses [Go modules](https://golang.org/cmd/go/#hdr-Modules__module_versions__and_more) to manage dependencies.
-* To help prevent database corruptions, it supports graceful stops via `GracefulStop chan bool`.
-* Bring your own logger.
-* Uses `io.Reader` streams internally for low memory overhead.
-* Thread-safe and no goroutine leaks.
-
-__[Go Documentation](https://pkg.go.dev/github.com/golang-migrate/migrate/v4)__
-
-```go
-import (
-    "github.com/golang-migrate/migrate/v4"
-    _ "github.com/golang-migrate/migrate/v4/database/postgres"
-    _ "github.com/golang-migrate/migrate/v4/source/github"
-)
-
-func main() {
-    m, err := migrate.New(
-        "github://mattes:personal-access-token@mattes/migrate_test",
-        "postgres://localhost:5432/database?sslmode=enable")
-    m.Steps(2)
-}
-```
-
-Want to use an existing database client?
-
-```go
-import (
-    "database/sql"
-    _ "github.com/lib/pq"
-    "github.com/golang-migrate/migrate/v4"
-    "github.com/golang-migrate/migrate/v4/database/postgres"
-    _ "github.com/golang-migrate/migrate/v4/source/file"
-)
-
-func main() {
-    db, err := sql.Open("postgres", "postgres://localhost:5432/database?sslmode=enable")
-    driver, err := postgres.WithInstance(db, &postgres.Config{})
-    m, err := migrate.NewWithDatabaseInstance(
-        "file:///migrations",
-        "postgres", driver)
-    m.Up() // or m.Step(2) if you want to explicitly set the number of migrations to run
-}
-```
-
-## Getting started
-
-Go to [getting started](GETTING_STARTED.md)
-
-## Tutorials
-
-* [CockroachDB](database/cockroachdb/TUTORIAL.md)
-* [PostgreSQL](database/postgres/TUTORIAL.md)
-
-(more tutorials to come)
-
-## Migration files
-
-Each migration has an up and down migration. [Why?](FAQ.md#why-two-separate-files-up-and-down-for-a-migration)
-
-```bash
-1481574547_create_users_table.up.sql
-1481574547_create_users_table.down.sql
-```
-
-[Best practices: How to write migrations.](MIGRATIONS.md)
-
-## Coming from another db migration tool?
-
-Check out [migradaptor](https://github.com/musinit/migradaptor/).
-*Note: migradaptor is not affiliated or supported by this project*
-
-## Versions
-
-Version | Supported? | Import | Notes
---------|------------|--------|------
-**master** | :white_check_mark: | `import "github.com/golang-migrate/migrate/v4"` | New features and bug fixes arrive here first |
-**v4** | :white_check_mark: | `import "github.com/golang-migrate/migrate/v4"` | Used for stable releases |
-**v3** | :x: | `import "github.com/golang-migrate/migrate"` (with package manager) or `import "gopkg.in/golang-migrate/migrate.v3"` (not recommended) | **DO NOT USE** - No longer supported |
-
-## Development and Contributing
-
-Yes, please! [`Makefile`](Makefile) is your friend,
-read the [development guide](CONTRIBUTING.md).
-
-Also have a look at the [FAQ](FAQ.md).
+**Contents:** [Features](#features) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Configuration](#configuration) · [Architecture](#architecture) · [API reference](#api-reference) · [Testing](#testing) · [Project structure](#project-structure) · [Roadmap](#roadmap)
 
 ---
 
-Looking for alternatives? [https://awesome-go.com/#database](https://awesome-go.com/#database).
+## Features
+
+- **Accounts:** sign up, log in and log out. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
+- **Events:**
+  - Anyone can browse events, search by name or location, filter by category and page through results.
+  - Logged-in users can publish events.
+  - Only the organizer can edit or delete an event.
+- **Ticket booking:**
+  - Book 1–10 seats per order.
+  - View your bookings.
+  - Cancel a booking to release its seats.
+  - Events that have started are locked.
+- **No overselling.** Seat counts are decremented with one conditional `UPDATE`, so simultaneous buyers can't take the same last seat. A test checks this with 20 concurrent buyers and 10 seats.
+- **Artist import:** a seed command loads an external artist and tour-date dataset as events, and is safe to rerun.
+- **Hardening:**
+  - input validation with field-level JSON errors
+  - security headers
+  - panic recovery
+  - startup refuses a weak JWT secret
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Language | Go 1.26 (`net/http` with method + path-pattern routing) |
+| Database | PostgreSQL 16, [`lib/pq`](https://github.com/lib/pq), [`golang-migrate`](https://github.com/golang-migrate/migrate) for schema migrations |
+| Auth | [`golang-jwt/jwt/v5`](https://github.com/golang-jwt/jwt) (HS256), `bcrypt` |
+| Frontend | `html/template`, [htmx](https://htmx.org) (vendored), Tailwind CSS v4 |
+| Tooling | Docker Compose, [Air](https://github.com/air-verse/air) live reload, GitHub Actions CI |
+
+## Getting started
+
+### Option A: Docker Compose (everything in containers)
+
+```bash
+export JWT="$(openssl rand -base64 48)"   # signing key, at least 32 bytes
+docker compose up --build
+```
+
+The app runs at **http://localhost:8080**, with Air rebuilding it whenever a file changes. Postgres is published on `localhost:5433`, and migrations run automatically.
+
+### Option B: Run Go locally, Postgres in Docker
+
+Prerequisites: Go 1.26+ and Docker.
+
+```bash
+docker compose up -d postgres-db           # Postgres on localhost:5433
+cp config.env.example config.env           # then set JWT= in config.env
+go run ./cmd                               # http://localhost:4000
+```
+
+Migrations in [`database/`](database/) run when the server starts. Use `-port` to change the listen address, for example `go run ./cmd -port :5000`.
+
+### Optional: seed events from the artist dataset
+
+```bash
+go run ./cmd/seed -source <dataset-index-url>
+```
+
+The seeder expects an index document that links to `artists`, `locations`, `dates` and `relation` endpoints, in the Groupie Trackers format. Artists that are already imported are skipped. The original public host (`groupietrackers.herokuapp.com`) is offline, so pass a mirror with `-source`.
+
+### Rebuilding the CSS
+
+`web/static/css/output.css` is committed, so you only need this step after changing classes in templates:
+
+```bash
+npm install
+npx @tailwindcss/cli -i web/static/input.css -o web/static/css/output.css --watch
+```
+
+## Configuration
+
+Settings come from environment variables. If a `config.env` file exists in the working directory, it is loaded first; real environment variables take precedence over it. [`config.env.example`](config.env.example) lists every setting.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `Host`, `Port`, `User`, `Password`, `Database` | yes | – | PostgreSQL connection |
+| `SSLMode` | no | `prefer` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full` |
+| `JWT` | yes | – | HS256 signing key of **at least 32 bytes**. The server won't start without it |
+| `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser (htmx pages)"] --> MW
+    Client["API client"] --> MW
+    subgraph app["Go server: cmd"]
+        MW["Middleware: recover, headers, logging, auth"] --> H["Handlers: api"]
+        H --> V["Validation: api/validation.go"]
+        H --> T["Templates: web"]
+        H --> S["Store: pkg/model/theticket"]
+    end
+    S --> DB[("PostgreSQL")]
+    Seed["cmd/seed"] --> F["Fetcher: api/injestion.go"] --> D["pkg/data SaveData"] --> DB
+```
+
+**Request flow:**
+1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT and puts the user ID in the request context.
+2. The handler decodes and validates the body. Validation failures return `422` with the field name.
+3. The handler calls the **store**. Store methods return sentinel errors such as `ErrNotFound`, `ErrForbidden`, `ErrSoldOut` and `ErrEventStarted`, never raw driver errors.
+4. One function, `storeError`, maps those sentinels to HTTP statuses, so every endpoint reports errors the same way.
+
+**Design decisions:**
+- **Booking cannot oversell.** `BookTickets` runs this inside a transaction:
+  ```sql
+  UPDATE events SET available_tickets = available_tickets - $qty
+  WHERE id = $1 AND available_tickets >= $qty AND start_time > now()
+  RETURNING price_cents
+  ```
+  Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
+- **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
+- **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
+- **The JSON API is the single source of truth.** The htmx form handlers call the JSON handlers through a small response recorder. They render HTML from that response instead of repeating the validation logic.
+
+### Data model
+
+```mermaid
+erDiagram
+    users ||--o{ events : organizes
+    users ||--o{ tickets : books
+    events ||--o{ tickets : has
+    artist ||--o{ events : performs
+    users {
+        uuid id PK
+        varchar username UK
+        text email_address UK
+        text password "bcrypt hash"
+    }
+    events {
+        uuid id PK
+        uuid organizer_id FK
+        uuid artist_id FK
+        varchar event_name
+        varchar location
+        timestamptz start_time
+        int total_capacity
+        int available_tickets
+        int price_cents
+        varchar category
+        text description
+        text image_url
+    }
+    tickets {
+        uuid id PK
+        uuid event_id FK
+        uuid user_id FK
+        int quantity "1 to 10"
+        int total_cents
+        varchar status "confirmed or cancelled"
+    }
+    artist {
+        uuid artist_id PK
+        varchar name
+        text_array members
+        int external_id
+    }
+```
+
+Schema changes are versioned migrations in [`database/`](database/), and each `up` has a matching `down`.
+
+## API reference
+
+All request and response bodies are JSON. Timestamps use RFC 3339, for example `2027-03-14T19:00:00Z`. Money is an integer number of cents.
+
+**Authentication.** `POST /login` returns a token and also sets an `access` cookie (httpOnly, `SameSite=Lax`, valid for 12 hours). Browsers send the cookie automatically. Other clients send `Authorization: Bearer <token>`. Routes marked 🔒 return `401` without a valid token. When a browser navigates to a protected page without one, it is redirected to `/login` instead.
+
+**Errors.** Client errors use this shape. `field` is present when one input caused the problem:
+
+```json
+{ "error": "Start time must be in the future.", "field": "date" }
+```
+
+| Status | Meaning |
+|---|---|
+| `400` | malformed JSON or bad query parameter |
+| `401` | not logged in |
+| `403` | logged in, but not the owner |
+| `404` | no such resource (also returned for IDs that aren't UUIDs) |
+| `409` | conflict: duplicate account, sold out, ticket already cancelled, capacity below seats sold |
+| `422` | validation failed, or the event has already started |
+| `500` | server error (plain-text body; details are only logged) |
+
+### Endpoints
+
+| Method | Path | Auth | Description | Success |
+|---|---|---|---|---|
+| `POST` | `/createUser` | | Register | `201` user |
+| `POST` | `/login` | | Log in; sets the cookie | `200` `{ "token": "…" }` |
+| `POST` | `/logout` | | Clear the cookie | `204` |
+| `GET` | `/me` | 🔒 | Current user | `200` user |
+| `GET` | `/events` | | List or search events | `200` event[] |
+| `GET` | `/events/{id}` | | One event | `200` event |
+| `POST` | `/events` | 🔒 | Publish an event (caller becomes organizer) | `201` event |
+| `PUT` | `/events/{id}` | 🔒 owner | Replace an event's editable fields | `200` event |
+| `DELETE` | `/events/{id}` | 🔒 owner | Delete an event and its bookings | `204` |
+| `GET` | `/me/events` | 🔒 | Events I organize | `200` event[] |
+| `POST` | `/events/{id}/tickets` | 🔒 | Book seats | `201` ticket |
+| `GET` | `/me/tickets` | 🔒 | My bookings, newest first (cancelled ones included) | `200` ticket[] |
+| `DELETE` | `/tickets/{id}` | 🔒 | Cancel my booking and release its seats | `204` |
+
+### Accounts
+
+`POST /createUser`
+```json
+{ "userName": "ada", "emailAddress": "ada@example.com", "password": "correct-horse" }
+```
+- **Rules:** the username is 3–50 characters; the email must be valid (it's stored lowercase); the password is 8–72 bytes.
+- **Errors:** `409` when the email or username is taken. `field` says which.
+
+`POST /login` takes `emailAddress` and `password` (the email match ignores case). Wrong credentials return `401` with a message that doesn't say which field was wrong.
+
+**User object:** `{ "id", "userName", "emailAddress", "timeStamp" }`. The password hash is never serialized.
+
+### Events
+
+`GET /events` query parameters (all optional):
+
+| Param | Meaning |
+|---|---|
+| `eventName` | case-insensitive substring match |
+| `location` | case-insensitive substring match |
+| `category` | exact match, ignoring case: `Music`, `Tech`, `Arts`, `Sports`, `Food` |
+| `page` | 1-based page number |
+| `limit` | page size, 1–100 (default 20) |
+
+Results are ordered by start time.
+
+`POST /events` and `PUT /events/{id}` body:
+```json
+{
+  "eventName": "Lagos Jazz Night",
+  "location": "Eko Hotel, Lagos",
+  "date": "2027-03-14T19:00:00Z",
+  "totalCapacity": 300,
+  "availableTickets": 300,
+  "priceCents": 1500,
+  "category": "Music",
+  "ticketsTypes": "General Admission",
+  "description": "An evening of live jazz.",
+  "imageUrl": "https://example.com/poster.jpg"
+}
+```
+
+| Field | Rules |
+|---|---|
+| `eventName`, `location` | required, at most 255 characters |
+| `date` | required, must be in the future |
+| `totalCapacity` | 1 – 1,000,000 |
+| `availableTickets` | optional, 0 – `totalCapacity`, default `totalCapacity`. Only used on create: on update, availability follows capacity changes |
+| `priceCents` | 0 – 10,000,000. `0` means free |
+| `category` | one of the five categories above, default `Music` |
+| `ticketsTypes` | optional label. Defaults to `FREE`, or `General Admission` when the event has a price |
+| `description` | at most 5,000 characters |
+| `imageUrl` | optional `http(s)` URL |
+
+**Event object:** the fields above plus `id`, `organizerId`, and `artistid` for imported events.
+
+### Tickets
+
+`POST /events/{id}/tickets`
+```json
+{ "quantity": 2 }
+```
+- **Success:** returns `201` with the ticket. `totalCents` is the event price × quantity.
+- **Errors:** `409` (with `"field": "quantity"`) when not enough seats are left, `422` when the event has started, `404` when the event doesn't exist.
+
+**Ticket object:**
+```json
+{
+  "id": "…", "eventId": "…", "userId": "…",
+  "quantity": 2, "totalCents": 3000, "status": "confirmed",
+  "createdAt": "2027-01-02T10:00:00Z",
+  "eventName": "Lagos Jazz Night", "eventDate": "2027-03-14T19:00:00Z", "location": "Eko Hotel, Lagos"
+}
+```
+
+`DELETE /tickets/{id}`:
+- **Success:** sets `status` to `cancelled` and returns the seats to the event.
+- **Errors:** `409` if the ticket is already cancelled, `422` if the event has started, `404` if the ticket isn't yours.
+
+### Example session
+
+```bash
+API=http://localhost:4000
+curl -s -c jar -X POST $API/createUser -d '{"userName":"ada","emailAddress":"ada@example.com","password":"correct-horse"}'
+curl -s -c jar -X POST $API/login      -d '{"emailAddress":"ada@example.com","password":"correct-horse"}'
+EVENT=$(curl -s -b jar -X POST $API/events \
+  -d '{"eventName":"Jazz Night","location":"Lagos","date":"2027-03-14T19:00:00Z","totalCapacity":50,"priceCents":1500}' \
+  | sed -E 's/.*"id":"([^"]+)".*/\1/')
+curl -s -b jar -X POST $API/events/$EVENT/tickets -d '{"quantity":2}'
+curl -s -b jar $API/me/tickets
+```
+
+### Web pages
+
+| Route | Page |
+|---|---|
+| `GET /` | Browse and search events |
+| `GET /dashboard` 🔒 | Browse page for logged-in users (login redirects here) |
+| `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx |
+| `GET /events-partial` | htmx fragment that re-renders the event grid for the search bar |
+
+## Testing
+
+```bash
+go test ./...                                   # unit tests, no database needed
+
+docker compose up -d postgres-db                # integration tests against real Postgres
+TEST_DATABASE_URL='postgres://ola:jesuYiwola@localhost:5433/theticketing?sslmode=disable' \
+  go test -race -p 1 ./...
+```
+
+- **Unit tests** cover:
+  - input validation
+  - JWT handling: expired tokens, wrong key, wrong algorithm, `alg: none`
+  - panic recovery
+  - the seed fetcher, against a fake HTTP server, including a check that it never hangs
+  - requests that must be rejected before they reach the database
+- **Integration tests** cover:
+  - store queries and ownership rules
+  - concurrent booking (20 buyers, 10 seats: exactly 10 succeed)
+  - cancellation and refunded seats
+  - a full HTTP session: sign up → log in → create → book → cancel → log out
+  - an idempotency check for the seeder
+
+  They run only when `TEST_DATABASE_URL` is set, and clean up the rows they create.
+
+CI ([`.github/workflows/go.yml`](.github/workflows/go.yml)) runs build, `go vet` and the full suite with `-race` against a Postgres service container on every push and pull request to `main`.
+
+## Project structure
+
+```
+cmd/                  server entry point (main.go) and seed command (seed/)
+api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
+pkg/model/            domain types (User, Event, Ticket, Artist)
+pkg/model/theticket/  PostgreSQL store: queries, transactions, sentinel errors
+pkg/data/             bulk import of the artist dataset
+database/             versioned SQL migrations (golang-migrate)
+web/                  template cache, page and partial templates, static assets
+```
+
+## Roadmap
+
+- **Remaining pages:** htmx pages for event details, create event, My Events and My Tickets. The API for all of them exists.
+- **Payments:** bookings record a price but are reservations only. No payment provider is integrated.
+- **Accounts:** password reset and email verification.
+- **Tokens:** server-side token revocation. Logout clears the cookie, but a copied JWT stays valid until it expires.
+
+## License
+
+[MIT](LICENSE) © 2026 Olayiwola Salawu
