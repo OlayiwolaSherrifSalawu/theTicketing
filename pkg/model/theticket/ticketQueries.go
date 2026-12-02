@@ -28,24 +28,24 @@ func (d *TheTicketModel) BookTickets(ctx context.Context, eventID, userID string
 	}
 	defer tx.Rollback()
 
+	t := &model.Ticket{
+		EventId:  eventID,
+		UserId:   userID,
+		Quantity: qty,
+		Status:   model.TicketConfirmed,
+	}
 	var priceCents int
 	err = tx.QueryRowContext(ctx, `UPDATE events SET available_tickets = available_tickets - $2
 		WHERE id = $1 AND available_tickets >= $2 AND start_time > now()
-		RETURNING price_cents`, eventID, qty).Scan(&priceCents)
+		RETURNING price_cents, event_name, start_time, location`, eventID, qty).
+		Scan(&priceCents, &t.EventName, &t.StartTime, &t.Location)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, d.whyNotBookable(ctx, tx, eventID)
 	}
 	if err != nil {
 		return nil, err
 	}
-
-	t := &model.Ticket{
-		EventId:    eventID,
-		UserId:     userID,
-		Quantity:   qty,
-		TotalCents: priceCents * qty,
-		Status:     model.TicketConfirmed,
-	}
+	t.TotalCents = priceCents * qty
 	err = tx.QueryRowContext(ctx, `INSERT INTO tickets(event_id, user_id, quantity, total_cents, status)
 		VALUES($1, $2, $3, $4, $5) RETURNING id, created_at`,
 		t.EventId, t.UserId, t.Quantity, t.TotalCents, t.Status).Scan(&t.Id, &t.CreatedAt)

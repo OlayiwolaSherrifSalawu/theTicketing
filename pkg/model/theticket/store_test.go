@@ -203,7 +203,8 @@ func TestBookAndCancel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ticket.TotalCents != 4500 || ticket.Status != model.TicketConfirmed {
+	if ticket.TotalCents != 4500 || ticket.Status != model.TicketConfirmed ||
+		ticket.EventName != e.EventName || ticket.Location != e.Location || ticket.StartTime.Sub(e.StartTime).Abs() > time.Millisecond {
 		t.Errorf("ticket = %+v", ticket)
 	}
 	if _, err := s.BookTickets(ctx, e.Id, buyer.ID, 3); !errors.Is(err, theticket.ErrSoldOut) {
