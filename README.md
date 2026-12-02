@@ -358,3 +358,7 @@ web/                  template cache, page and partial templates, static assets
 - **Payments:** bookings record a price but are reservations only. No payment provider is integrated.
 - **Accounts:** password reset and email verification.
 - **Tokens:** server-side token revocation. Logout clears the cookie, but a copied JWT stays valid until it expires.
+
+## License
+
+[MIT](LICENSE) © 2026 Olayiwola Salawu
