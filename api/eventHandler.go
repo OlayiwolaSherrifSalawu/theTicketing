@@ -39,7 +39,8 @@ func (a *Application) CreateEvent(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetEvent lists events. Query params: eventName, location, category
-// (filters), page (1-based) and limit (default 20, max 100).
+// (filters), upcoming=true (hide started events), page (1-based) and
+// limit (default 20, max 100).
 func (a *Application) GetEvent(w http.ResponseWriter, r *http.Request) {
 	filter, verr := eventFilters(r)
 	if verr != nil {
@@ -154,6 +155,7 @@ func eventFilters(r *http.Request) (theticket.EventFilter, *apiError) {
 		Name:     q.Get("eventName"),
 		Location: q.Get("location"),
 		Category: q.Get("category"),
+		Upcoming: q.Get("upcoming") == "true",
 		Limit:    theticket.DefaultPageSize,
 	}
 	if v := q.Get("limit"); v != "" {

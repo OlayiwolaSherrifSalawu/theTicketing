@@ -17,12 +17,14 @@ const (
 	MaxPageSize     = 100
 )
 
-// EventFilter narrows GetAllEvents. Empty strings mean "no filter".
+// EventFilter narrows GetAllEvents. Empty strings mean "no filter";
+// Upcoming drops events that have already started.
 // Limit <= 0 falls back to DefaultPageSize; it is capped at MaxPageSize.
 type EventFilter struct {
 	Name     string
 	Location string
 	Category string
+	Upcoming bool
 	Limit    int
 	Offset   int
 }
@@ -86,6 +88,9 @@ func (d *TheTicketModel) GetAllEvents(ctx context.Context, f EventFilter) ([]*mo
 	}
 	if f.Category != "" {
 		add("category ILIKE", f.Category)
+	}
+	if f.Upcoming {
+		stmt += " AND start_time > now()"
 	}
 
 	limit := f.Limit
