@@ -23,6 +23,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
   - Cancel a booking to release its seats.
   - Events that have started are locked.
 - **No overselling.** Seat counts are decremented with one conditional `UPDATE`, so simultaneous buyers can't take the same last seat. A test checks this with 20 concurrent buyers and 10 seats.
+- **Web app:** server-rendered pages for browsing, event details, booking, creating and editing events, My Events and My Tickets. They use htmx for partial updates, and work on phones.
 - **Artist import:** a seed command loads an external artist and tour-date dataset as events, and is safe to rerun.
 - **Hardening:**
   - input validation with field-level JSON errors
@@ -123,7 +124,8 @@ flowchart LR
   Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
 - **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
 - **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
-- **The JSON API is the single source of truth.** The htmx form handlers call the JSON handlers through a small response recorder. They render HTML from that response instead of repeating the validation logic.
+- **One set of rules for the API and the pages.** The login and signup forms call the JSON handlers through a small response recorder. The event and booking pages call the store directly, but go through the same validation (`eventInput.toEvent`) and the same sentinel errors as the API, so a rule changes in one place.
+- **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
 
 ### Data model
 
@@ -235,6 +237,7 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 | `category` | exact match, ignoring case: `Music`, `Tech`, `Arts`, `Sports`, `Food` |
 | `page` | 1-based page number |
 | `limit` | page size, 1–100 (default 20) |
+| `upcoming` | `true` hides events that have already started |
 
 Results are ordered by start time.
 
@@ -308,10 +311,21 @@ curl -s -b jar $API/me/tickets
 
 | Route | Page |
 |---|---|
-| `GET /` | Browse and search events |
-| `GET /dashboard` 🔒 | Browse page for logged-in users (login redirects here) |
-| `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx |
-| `GET /events-partial` | htmx fragment that re-renders the event grid for the search bar |
+| `GET /` | Browse upcoming events: search, category filter, "Load more" paging |
+| `GET /dashboard` 🔒 | Same browse page for logged-in users |
+| `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. `?next=` returns you to the page you came from |
+| `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |
+| `GET /event/{id}` | Event details with a booking panel (guest, buyer, organizer, sold-out and started states) |
+| `GET /event/{id}/total` | htmx fragment: order total for the chosen quantity |
+| `POST /event/{id}/book` 🔒 | Book from the panel, then go to My Tickets |
+| `GET`/`POST /event/new` 🔒 | Create an event, with field errors shown inline |
+| `GET`/`POST /event/{id}/edit` 🔒 | Edit your event (404 for anyone else) |
+| `POST /event/{id}/delete` 🔒 | Delete your event after a confirmation |
+| `GET /my/events` 🔒 | Events you organize, with tickets sold |
+| `GET /my/tickets` 🔒 | Your bookings |
+| `POST /tickets/{id}/cancel` 🔒 | Cancel a booking in place |
+
+Unknown routes get a 404 page in the browser and a JSON 404 for API clients.
 
 ## Testing
 
@@ -329,6 +343,7 @@ TEST_DATABASE_URL='postgres://ola:jesuYiwola@localhost:5433/theticketing?sslmode
   - panic recovery
   - the seed fetcher, against a fake HTTP server, including a check that it never hangs
   - requests that must be rejected before they reach the database
+  - every page and htmx fragment rendering, price parsing, timezone handling and `?next=` redirect safety
 - **Integration tests** cover:
   - store queries and ownership rules
   - concurrent booking (20 buyers, 10 seats: exactly 10 succeed)
@@ -354,7 +369,6 @@ web/                  template cache, page and partial templates, static assets
 
 ## Roadmap
 
-- **Remaining pages:** htmx pages for event details, create event, My Events and My Tickets. The API for all of them exists.
 - **Payments:** bookings record a price but are reservations only. No payment provider is integrated.
 - **Accounts:** password reset and email verification.
 - **Tokens:** server-side token revocation. Logout clears the cookie, but a copied JWT stays valid until it expires.
