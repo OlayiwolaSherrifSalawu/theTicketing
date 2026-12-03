@@ -1,0 +1,102 @@
+{{define "field_class"}}w-full rounded-lg border {{if .}}border-brand-500{{else}}border-hairline{{end}} bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500{{end}}
+
+{{define "field_error"}}{{if .}}<p class="mt-1.5 text-xs text-brand-600">{{.}}</p>{{end}}{{end}}
+
+{{define "event_form"}}
+<form hx-post="{{.Action}}" hx-target="#event-form-wrapper" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]" class="space-y-8" novalidate>
+  <input type="hidden" name="tz" value="UTC" />
+
+  <fieldset class="space-y-5">
+    <legend class="text-lg font-bold text-ink">Details</legend>
+
+    <div>
+      <label for="eventName" class="mb-1.5 block text-sm font-medium text-ink">Event name</label>
+      <input id="eventName" name="eventName" type="text" required maxlength="255" value="{{.Values.EventName}}"
+        placeholder="Lagos Jazz Night" class="{{template "field_class" .Errors.eventName}}"
+        {{if .Errors.eventName}}aria-invalid="true" aria-describedby="eventName-error"{{end}} />
+      <div id="eventName-error">{{template "field_error" .Errors.eventName}}</div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <div>
+        <label for="date" class="mb-1.5 block text-sm font-medium text-ink">Starts</label>
+        <input id="date" name="date" type="datetime-local" required value="{{.Values.Date}}"
+          {{if .Values.DateUTC}}data-utc="{{.Values.DateUTC}}"{{end}}
+          class="{{template "field_class" .Errors.date}}"
+          {{if .Errors.date}}aria-invalid="true" aria-describedby="date-error"{{end}} />
+        <div id="date-error">{{template "field_error" .Errors.date}}</div>
+      </div>
+      <div>
+        <label for="category" class="mb-1.5 block text-sm font-medium text-ink">Category</label>
+        {{$cat := .Values.Category}}
+        <select id="category" name="category" class="{{template "field_class" .Errors.category}}">
+          {{range .Categories}}<option value="{{.}}" {{if eq . $cat}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        {{template "field_error" .Errors.category}}
+      </div>
+    </div>
+
+    <div>
+      <label for="location" class="mb-1.5 block text-sm font-medium text-ink">Location</label>
+      <input id="location" name="location" type="text" required maxlength="255" value="{{.Values.Location}}"
+        placeholder="Venue, city" class="{{template "field_class" .Errors.location}}"
+        {{if .Errors.location}}aria-invalid="true" aria-describedby="location-error"{{end}} />
+      <div id="location-error">{{template "field_error" .Errors.location}}</div>
+    </div>
+
+    <div>
+      <label for="description" class="mb-1.5 block text-sm font-medium text-ink">Description <span class="font-normal text-ink-faint">(optional)</span></label>
+      <textarea id="description" name="description" rows="5" maxlength="5000"
+        placeholder="What should people know before they book?"
+        class="{{template "field_class" .Errors.description}}">{{.Values.Description}}</textarea>
+      {{template "field_error" .Errors.description}}
+    </div>
+
+    <div>
+      <label for="imageUrl" class="mb-1.5 block text-sm font-medium text-ink">Image URL <span class="font-normal text-ink-faint">(optional)</span></label>
+      <input id="imageUrl" name="imageUrl" type="url" value="{{.Values.ImageURL}}"
+        placeholder="https://…/poster.jpg" class="{{template "field_class" .Errors.imageUrl}}"
+        {{if .Errors.imageUrl}}aria-invalid="true" aria-describedby="imageUrl-error"{{end}} />
+      <div id="imageUrl-error">{{template "field_error" .Errors.imageUrl}}</div>
+    </div>
+  </fieldset>
+
+  <div class="border-t border-hairline pt-8">
+  <fieldset class="space-y-5">
+    <legend class="text-lg font-bold text-ink">Tickets</legend>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <div>
+        <label for="totalCapacity" class="mb-1.5 block text-sm font-medium text-ink">Capacity</label>
+        <input id="totalCapacity" name="totalCapacity" type="number" inputmode="numeric" min="1" step="1" required value="{{.Values.TotalCapacity}}"
+          placeholder="200" class="{{template "field_class" .Errors.totalCapacity}}"
+          aria-describedby="totalCapacity-help" {{if .Errors.totalCapacity}}aria-invalid="true"{{end}} />
+        <div id="totalCapacity-help">
+          {{if .Errors.totalCapacity}}{{template "field_error" .Errors.totalCapacity}}
+          {{else if .Sold}}<p class="mt-1.5 text-xs text-ink-faint">{{.Sold}} already sold, so capacity can't go below that.</p>{{end}}
+        </div>
+      </div>
+      <div>
+        <label for="price" class="mb-1.5 block text-sm font-medium text-ink">Price per ticket (USD)</label>
+        <input id="price" name="price" type="text" inputmode="decimal" value="{{.Values.Price}}"
+          placeholder="0 for a free event" class="{{template "field_class" .Errors.priceCents}}"
+          {{if .Errors.priceCents}}aria-invalid="true" aria-describedby="price-error"{{end}} />
+        <div id="price-error">{{template "field_error" .Errors.priceCents}}</div>
+      </div>
+    </div>
+
+    <div>
+      <label for="ticketsTypes" class="mb-1.5 block text-sm font-medium text-ink">Ticket label <span class="font-normal text-ink-faint">(optional)</span></label>
+      <input id="ticketsTypes" name="ticketsTypes" type="text" maxlength="255" value="{{.Values.TicketsTypes}}"
+        placeholder="General Admission" class="{{template "field_class" .Errors.ticketsTypes}}" />
+      {{template "field_error" .Errors.ticketsTypes}}
+    </div>
+  </fieldset>
+  </div>
+
+  <div class="flex flex-col-reverse gap-3 border-t border-hairline pt-6 sm:flex-row sm:justify-end">
+    <a href="{{.CancelURL}}" class="rounded-lg border border-hairline px-4 py-2.5 text-center text-sm font-semibold text-ink hover:bg-brand-50">Cancel</a>
+    <button type="submit" class="rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">{{.Submit}}</button>
+  </div>
+</form>
+{{end}}

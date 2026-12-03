@@ -12,6 +12,7 @@
   hx-swap="innerHTML"
   class="space-y-5"
 >
+  {{if .Next}}<input type="hidden" name="next" value="{{.Next}}" />{{end}}
   <div>
     <label for="emailAddress" class="mb-1.5 block text-sm font-medium text-ink">Email Address</label>
     <input

@@ -1,0 +1,30 @@
+{{define "title"}}{{.Form.Heading}}{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main class="mx-auto max-w-2xl px-4 py-8">
+  <a href="{{.Form.CancelURL}}" class="text-sm font-medium text-ink-soft hover:text-ink">← Back</a>
+  <h1 class="mt-4 text-3xl font-bold text-ink">{{.Form.Heading}}</h1>
+
+  <div id="event-form-wrapper" class="mt-6 rounded-2xl border border-hairline bg-white p-6 sm:p-8">
+    {{template "event_form" .Form}}
+  </div>
+
+  {{if .Form.EventID}}
+  <section class="mt-8 rounded-2xl border border-brand-100 bg-white p-6 sm:p-8">
+    <h2 class="font-bold text-ink">Delete this event</h2>
+    <p class="mt-1 text-sm text-ink-soft">This removes the event and cancels every booking for it. It can't be undone.</p>
+    <button
+      hx-post="/event/{{.Form.EventID}}/delete"
+      hx-confirm="Delete this event and all of its bookings? This can't be undone."
+      class="mt-4 rounded-lg border border-brand-500 px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+    >
+      Delete event
+    </button>
+  </section>
+  {{end}}
+</main>
+
+{{template "footer" .}}
+{{end}}

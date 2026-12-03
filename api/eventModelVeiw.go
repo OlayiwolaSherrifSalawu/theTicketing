@@ -2,8 +2,10 @@ package api
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
 
 // EventCard is what the home page template renders for one event.
@@ -12,6 +14,7 @@ type EventCard struct {
 	Name        string
 	Location    string
 	DateLabel   string
+	StartTime   time.Time
 	StatusLabel string
 	StatusClass string // tailwind classes for the status pill
 	Category    string
@@ -28,30 +31,18 @@ func buildEventCard(e *model.Event) EventCard {
 		status, statusClass = fmt.Sprintf("%d left", e.AvailableTickets), "bg-amber-50 text-amber-700"
 	}
 
-	image := e.ImageURL
-	if image == "" {
-		// Stable stock photo per event until the organiser uploads one.
-		image = fmt.Sprintf("https://picsum.photos/seed/%s/640/360", e.Id)
-	}
-
 	return EventCard{
 		ID:          e.Id,
 		Name:        e.EventName,
 		Location:    e.Location,
 		DateLabel:   e.StartTime.Format("Jan 2, 2006"),
+		StartTime:   e.StartTime,
 		StatusLabel: status,
 		StatusClass: statusClass,
 		Category:    e.Category,
-		PriceLabel:  formatPrice(e.PriceCents),
-		ImageURL:    image,
+		PriceLabel:  web.Price(e.PriceCents),
+		ImageURL:    e.ImageURL, // empty: templates show a plain placeholder
 	}
-}
-
-func formatPrice(cents int) string {
-	if cents <= 0 {
-		return "Free"
-	}
-	return fmt.Sprintf("$%d.%02d", cents/100, cents%100)
 }
 
 func buildEventCards(events []*model.Event) []EventCard {
