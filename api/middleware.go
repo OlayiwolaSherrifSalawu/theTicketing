@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -80,12 +81,21 @@ func (a *Application) authenticate(r *http.Request) (string, bool) {
 	return userID, true
 }
 
-// unauthorized sends browsers navigating to a page to the login screen,
-// and gives everything else (API clients, htmx requests) a JSON 401.
+// unauthorized sends people using the site to the login page, with a
+// next= link back to where they were, and gives API clients a JSON 401.
 func (a *Application) unauthorized(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" &&
-		strings.Contains(r.Header.Get("Accept"), "text/html") {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	if r.Header.Get("HX-Request") != "" {
+		// htmx can't follow a 303 to a full page; ask it to navigate.
+		back := r.URL.RequestURI()
+		if cur, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && cur.Path != "" {
+			back = cur.RequestURI()
+		}
+		w.Header().Set("HX-Redirect", "/login?next="+url.QueryEscape(back))
+		a.clientErrorJSON(w, http.StatusUnauthorized, "", "Authentication required.")
+		return
+	}
+	if r.Method == http.MethodGet && strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
 		return
 	}
 	a.clientErrorJSON(w, http.StatusUnauthorized, "", "Authentication required.")

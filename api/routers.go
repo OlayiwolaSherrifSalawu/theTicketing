@@ -43,10 +43,27 @@ func (a *Application) routers() http.Handler {
 	mux.Handle("GET /dashboard", auth(a.HomePageHandler))
 	mux.HandleFunc("GET /events-partial", a.EventsPartialHandler)
 
+	// Event and ticket pages. Singular /event/... keeps them apart from
+	// the JSON API's /events/...; "new" is a literal, so it wins over {id}.
+	mux.Handle("GET /event/new", auth(a.NewEventPageHandler))
+	mux.Handle("POST /event/new", auth(a.CreateEventFormHandler))
+	mux.HandleFunc("GET /event/{id}", a.EventPageHandler)
+	mux.HandleFunc("GET /event/{id}/total", a.BookingTotalHandler)
+	mux.Handle("POST /event/{id}/book", auth(a.BookPageHandler))
+	mux.Handle("GET /event/{id}/edit", auth(a.EditEventPageHandler))
+	mux.Handle("POST /event/{id}/edit", auth(a.UpdateEventFormHandler))
+	mux.Handle("POST /event/{id}/delete", auth(a.DeleteEventFormHandler))
+	mux.Handle("GET /my/events", auth(a.MyEventsPageHandler))
+	mux.Handle("GET /my/tickets", auth(a.MyTicketsPageHandler))
+	mux.Handle("POST /tickets/{id}/cancel", auth(a.CancelTicketFormHandler))
+
 	// Static assets: web/static/css/output.css (Tailwind build) and
 	// web/static/js/*.js (vendored htmx + json-enc extension — no CDN
 	// dependency, works offline).
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
+
+	// Anything unmatched: the 404 page for browsers, JSON for API clients.
+	mux.HandleFunc("/", a.NotFoundHandler)
 
 	return a.RecoverPanic(a.XssProtection(a.LogMessage(mux)))
 }

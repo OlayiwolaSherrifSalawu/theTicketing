@@ -1,26 +1,52 @@
 {{define "event_grid"}}
-{{if not .Events}}
-<p class="col-span-full py-12 text-center text-ink-soft">No events found. Try a different search.</p>
-{{else}}
-{{range .Events}}
-<article class="overflow-hidden rounded-2xl border border-hairline bg-white">
-  <div class="relative">
-    <img src="{{.ImageURL}}" alt="{{.Name}}" class="h-44 w-full object-cover" loading="lazy" />
+{{if and (not .Events) (le .Page 1)}}
+<div class="col-span-full rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+  {{if .Filtered}}
+  <p class="font-semibold text-ink">No events match your search.</p>
+  <p class="mt-1 text-sm text-ink-soft">Try a different name, place or category.</p>
+  {{else}}
+  <p class="font-semibold text-ink">No upcoming events yet.</p>
+  <p class="mt-1 text-sm text-ink-soft">Events appear here as soon as organizers publish them.</p>
+  <a href="/event/new" class="mt-4 inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Create an event</a>
+  {{end}}
+</div>
+{{end}}
+{{range .Events}}{{template "event_card" .}}{{end}}
+{{if .NextURL}}
+<div id="load-more" class="col-span-full flex justify-center pt-2">
+  <button
+    hx-get="{{.NextURL}}"
+    hx-target="#load-more"
+    hx-swap="outerHTML"
+    class="rounded-lg border border-hairline bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+  >
+    Load more events
+  </button>
+</div>
+{{end}}
+{{end}}
+
+{{define "event_card"}}
+<a href="/event/{{.ID}}" class="group block overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+  {{if .ImageURL}}
+  <img src="{{.ImageURL}}" alt="" class="h-44 w-full object-cover" loading="lazy" />
+  {{else}}
+  <div class="flex h-44 items-center justify-center bg-brand-100" aria-hidden="true">
+    <span class="text-2xl font-bold text-brand-500/60">{{.Category}}</span>
   </div>
+  {{end}}
   <div class="p-5">
     <div class="flex items-center justify-between text-xs font-semibold">
       <span class="uppercase tracking-wide text-brand-500">{{.Category}}</span>
       <span class="rounded-full px-2.5 py-1 {{.StatusClass}}">{{.StatusLabel}}</span>
     </div>
-    <h3 class="mt-2 text-lg font-bold text-ink">{{.Name}}</h3>
-    <p class="mt-1 flex items-center gap-1 text-sm text-ink-soft">{{.DateLabel}}</p>
-    <p class="mt-0.5 flex items-center gap-1 text-sm text-ink-soft">{{.Location}}</p>
+    <h3 class="mt-2 text-lg font-bold text-ink group-hover:text-brand-600">{{.Name}}</h3>
+    <p class="mt-1 text-sm text-ink-soft"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></p>
+    <p class="mt-0.5 text-sm text-ink-soft">{{.Location}}</p>
     <div class="mt-4 flex items-center justify-between border-t border-hairline pt-4">
-      <span class="text-xs text-ink-faint">Tickets from</span>
+      <span class="text-xs text-ink-faint">Price</span>
       <span class="text-base font-bold text-ink">{{.PriceLabel}}</span>
     </div>
   </div>
-</article>
-{{end}}
-{{end}}
+</a>
 {{end}}

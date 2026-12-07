@@ -1,0 +1,49 @@
+{{define "booking_panel"}}
+<div id="booking-panel" class="rounded-2xl border border-hairline bg-white p-6">
+  <div class="flex items-baseline justify-between gap-3">
+    <p class="text-3xl font-bold text-ink">{{price .Event.PriceCents}}</p>
+    <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{.StatusClass}}">{{.StatusLabel}}</span>
+  </div>
+  <p class="mt-1 text-sm text-ink-soft">{{.Event.TicketsTypes}} · per ticket</p>
+
+  {{if .Error}}
+  <div role="alert" class="mt-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700">{{.Error}}</div>
+  {{end}}
+
+  <div class="mt-6 border-t border-hairline pt-6">
+  {{if .IsOwner}}
+    <p class="text-sm text-ink-soft">You're the organizer. {{.Sold}} of {{.Event.TotalCapacity}} tickets sold.</p>
+    <a href="/event/{{.Event.Id}}/edit" class="mt-4 block rounded-lg bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Edit event</a>
+  {{else if .Started}}
+    <p class="text-sm text-ink-soft">This event has already started, so tickets are no longer on sale.</p>
+  {{else if .SoldOut}}
+    <p class="text-sm text-ink-soft">All tickets for this event have been booked.</p>
+  {{else if not .LoggedIn}}
+    <a href="{{.LoginURL}}" class="block w-full rounded-lg bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Log in to book</a>
+    <p class="mt-3 text-center text-sm text-ink-soft">New here? <a href="/signup" class="font-semibold text-brand-500 hover:text-brand-600">Create an account</a></p>
+  {{else}}
+    <form hx-post="/event/{{.Event.Id}}/book" hx-target="#booking-panel" hx-swap="outerHTML" hx-disabled-elt="find button">
+      <div class="flex items-center justify-between gap-4">
+        <label for="quantity" class="text-sm font-medium text-ink">Tickets</label>
+        <select
+          id="quantity" name="quantity"
+          hx-get="/event/{{.Event.Id}}/total" hx-target="#booking-total" hx-trigger="change" hx-swap="innerHTML"
+          class="rounded-lg border border-hairline bg-white px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+        >
+          {{$q := .Quantity}}
+          {{range upTo .MaxQty}}<option value="{{.}}" {{if eq . $q}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </div>
+      <div class="mt-4 flex items-center justify-between text-sm">
+        <span class="text-ink-soft">Total</span>
+        <span id="booking-total" class="text-lg font-bold text-ink" aria-live="polite">{{.Total}}</span>
+      </div>
+      <button type="submit" class="mt-5 w-full rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+        Get Tickets
+      </button>
+      <p class="mt-3 text-center text-xs text-ink-faint">Up to {{.MaxQty}} per booking. You can cancel before the event starts.</p>
+    </form>
+  {{end}}
+  </div>
+</div>
+{{end}}

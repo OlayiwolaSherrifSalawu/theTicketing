@@ -1,0 +1,54 @@
+{{define "title"}}{{.Event.EventName}}{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main class="mx-auto max-w-6xl px-4 py-8">
+  <a href="/" class="text-sm font-medium text-ink-soft hover:text-ink">← All events</a>
+
+  <div class="mt-4">{{template "flash" .}}</div>
+
+  {{if .Card.ImageURL}}
+  <img src="{{.Card.ImageURL}}" alt="" class="mb-8 h-56 w-full rounded-2xl object-cover sm:h-80" />
+  {{end}}
+
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+    <header class="lg:col-span-2">
+      <p class="text-xs font-semibold uppercase tracking-wide text-brand-500">{{.Event.Category}}</p>
+      <h1 class="mt-2 text-3xl font-bold text-ink sm:text-4xl">{{.Event.EventName}}</h1>
+
+      <dl class="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-white p-5 sm:grid-cols-3">
+        <div>
+          <dt class="text-xs font-medium text-ink-faint">Date</dt>
+          <dd class="mt-1 text-sm font-semibold text-ink"><time datetime="{{isoTime .Event.StartTime}}" data-local="date">{{dateLabel .Event.StartTime}}</time></dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium text-ink-faint">Starts</dt>
+          <dd class="mt-1 text-sm font-semibold text-ink"><time datetime="{{isoTime .Event.StartTime}}" data-local="time">{{timeLabel .Event.StartTime}}</time></dd>
+        </div>
+        <div>
+          <dt class="text-xs font-medium text-ink-faint">Location</dt>
+          <dd class="mt-1 text-sm font-semibold text-ink">{{.Event.Location}}</dd>
+        </div>
+      </dl>
+    </header>
+
+    <!-- Second in the source so phones reach "book" before the long
+         description; on large screens it moves to the right column. -->
+    <aside class="lg:sticky lg:top-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
+      {{template "booking_panel" .Booking}}
+    </aside>
+
+    <section class="lg:col-span-2">
+      <h2 class="text-lg font-bold text-ink">About this event</h2>
+      {{if .Event.Description}}
+      <p class="mt-2 whitespace-pre-line leading-relaxed text-ink-soft">{{.Event.Description}}</p>
+      {{else}}
+      <p class="mt-2 text-ink-faint">The organizer hasn't added a description yet.</p>
+      {{end}}
+    </section>
+  </div>
+</main>
+
+{{template "footer" .}}
+{{end}}

@@ -1,0 +1,49 @@
+{{define "title"}}My Events{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main class="mx-auto max-w-6xl px-4 py-8">
+  <h1 class="text-3xl font-bold text-ink">My Events</h1>
+
+  <div class="mt-6">{{template "flash" .}}</div>
+
+  {{if .Rows}}
+  <ul class="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
+    {{range .Rows}}
+    <li class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      {{if .Card.ImageURL}}
+      <img src="{{.Card.ImageURL}}" alt="" class="h-20 w-full rounded-lg object-cover sm:w-32" loading="lazy" />
+      {{else}}
+      <div class="flex h-20 w-full items-center justify-center rounded-lg bg-brand-100 sm:w-32" aria-hidden="true">
+        <span class="text-sm font-bold text-brand-500/60">{{.Event.Category}}</span>
+      </div>
+      {{end}}
+      <div class="min-w-0 flex-1">
+        <a href="/event/{{.Event.Id}}" class="font-bold text-ink hover:text-brand-600">{{.Event.EventName}}</a>
+        <p class="mt-1 text-sm text-ink-soft">
+          <time datetime="{{isoTime .Event.StartTime}}" data-local="date">{{dateLabel .Event.StartTime}}</time> · {{.Event.Location}}
+        </p>
+        <p class="mt-1 text-sm text-ink-soft">
+          <span class="font-semibold text-ink">{{.Sold}}</span> of {{.Event.TotalCapacity}} sold · {{price .Event.PriceCents}}
+          {{if .Started}}<span class="ml-1 rounded-full bg-ink-faint/20 px-2 py-0.5 text-xs font-semibold text-ink-soft">Started</span>{{end}}
+        </p>
+      </div>
+      <div class="flex gap-2">
+        <a href="/event/{{.Event.Id}}" class="rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-ink hover:bg-brand-50">View</a>
+        {{if not .Started}}<a href="/event/{{.Event.Id}}/edit" class="rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-ink hover:bg-brand-50">Edit</a>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">You haven't created any events.</p>
+    <p class="mt-1 text-sm text-ink-soft">Publish one and it shows up here, with how many tickets have sold.</p>
+    <a href="/event/new" class="mt-4 inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Create your first event</a>
+  </div>
+  {{end}}
+</main>
+
+{{template "footer" .}}
+{{end}}

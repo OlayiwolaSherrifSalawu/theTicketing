@@ -232,7 +232,7 @@ func TestRequireAuthentication(t *testing.T) {
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login?next=%2Fdashboard" {
 		t.Errorf("browser redirect: status %d location %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -317,8 +317,8 @@ func TestBuildEventCard(t *testing.T) {
 	if card.StatusLabel != "Sold Out" || card.Category != "Arts" || card.PriceLabel != "$25.50" {
 		t.Errorf("card = %+v", card)
 	}
-	if !strings.Contains(card.ImageURL, "picsum.photos/seed/e1") {
-		t.Errorf("fallback image = %q", card.ImageURL)
+	if card.ImageURL != "" {
+		t.Errorf("no image should stay empty (placeholder in template), got %q", card.ImageURL)
 	}
 	card = buildEventCard(&model.Event{Id: "e2", AvailableTickets: 3, ImageURL: "https://x/y.jpg"})
 	if card.StatusLabel != "3 left" || card.PriceLabel != "Free" || card.ImageURL != "https://x/y.jpg" {

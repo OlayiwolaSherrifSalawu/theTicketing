@@ -8,10 +8,36 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"time"
 )
 
 //go:embed templates
 var templateFS embed.FS
+
+// funcs are the helpers every template can call. Dates are rendered in
+// UTC on the server; a small script in base.tmpl rewrites <time> elements
+// into the viewer's own timezone.
+var funcs = template.FuncMap{
+	"price":     Price,
+	"isoTime":   func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
+	"dateLabel": func(t time.Time) string { return t.UTC().Format("Mon, Jan 2, 2006") },
+	"timeLabel": func(t time.Time) string { return t.UTC().Format("3:04 PM") + " UTC" },
+	"upTo": func(n int) []int {
+		s := make([]int, n)
+		for i := range s {
+			s[i] = i + 1
+		}
+		return s
+	},
+}
+
+// Price formats an amount in cents for display; zero is "Free".
+func Price(cents int) string {
+	if cents <= 0 {
+		return "Free"
+	}
+	return fmt.Sprintf("$%d.%02d", cents/100, cents%100)
+}
 
 // TemplateCache holds one fully-parsed template set per page, keyed by
 // filename (e.g. "signup.tmpl"). Each set already includes the shared base
@@ -40,7 +66,7 @@ func NewTemplateCache() (TemplateCache, error) {
 	for _, page := range pages {
 		name := path.Base(page)
 
-		ts, err := template.ParseFS(
+		ts, err := template.New(name).Funcs(funcs).ParseFS(
 			templateFS,
 			"templates/base.tmpl",
 			"templates/partials/*.tmpl",
@@ -64,11 +90,11 @@ func (tc TemplateCache) Render(w http.ResponseWriter, status int, page string, d
 
 // RenderPartial writes a single named block from a page's template set
 // without the surrounding layout — this is what an htmx response swaps in.
-func (tc TemplateCache) RenderPartial(w http.ResponseWriter, status int, page, block string, data map[string]any) error {
+func (tc TemplateCache) RenderPartial(w http.ResponseWriter, status int, page, block string, data any) error {
 	return tc.execute(w, status, page, block, data)
 }
 
-func (tc TemplateCache) execute(w http.ResponseWriter, status int, page, block string, data map[string]any) error {
+func (tc TemplateCache) execute(w http.ResponseWriter, status int, page, block string, data any) error {
 	ts, ok := tc[page]
 	if !ok {
 		return fmt.Errorf("template %q does not exist in cache", page)

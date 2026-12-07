@@ -2,62 +2,80 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io"
 	"net/http"
-	"time"
+	"net/url"
+	"strconv"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 )
 
-// HomePageHandler and EventsPartialHandler deliberately don't use the
-// capture-and-decode wrapper pattern that SignupFormHandler/LoginFormHandler
-// use. That pattern earns its complexity when there's real validate/mutate
-// logic behind a JSON handler worth not duplicating. GetAllEvents is a
-// plain read with no validation step — capturing GetEvent's JSON response
-// just to re-decode it here would be extra machinery for no benefit, so
-// both handlers call a.TheTicket.GetAllEvents directly instead.
-
-// HomePageHandler renders the full browse-events page.
+// HomePageHandler renders the full browse-events page. It also serves
+// /dashboard, where login lands.
 func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
-	filter, verr := eventFilters(r)
-	if verr != nil {
-		filter = theticket.EventFilter{Name: filter.Name, Location: filter.Location, Category: filter.Category}
-	}
-	events, err := a.TheTicket.GetAllEvents(r.Context(), filter)
+	data, err := a.browseData(r)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-
-	data := map[string]any{
-		"Events":   buildEventCards(events),
-		"Query":    r.URL.Query().Get("eventName"),
-		"Location": r.URL.Query().Get("location"),
-		"Year":     time.Now().Year(),
+	for k, v := range a.pageData(r, "browse") {
+		data[k] = v
 	}
-	if err := a.Templates.Render(w, http.StatusOK, "home.tmpl", data); err != nil {
+	data["Query"] = r.URL.Query().Get("eventName")
+	data["Location"] = r.URL.Query().Get("location")
+	data["Category"] = data["Filter"].(theticket.EventFilter).Category
+	data["Categories"] = EventCategories
+	a.render(w, http.StatusOK, "home.tmpl", data)
+}
+
+// EventsPartialHandler is the htmx target for the search form and the
+// "Load more" button: same query and view model, grid fragment only.
+func (a *Application) EventsPartialHandler(w http.ResponseWriter, r *http.Request) {
+	data, err := a.browseData(r)
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	if err := a.Templates.RenderPartial(w, http.StatusOK, "home.tmpl", "event_grid", data); err != nil {
 		a.serverError(w, err)
 	}
 }
 
-// EventsPartialHandler is the htmx target for the search bar — same query,
-// same view-model, just the grid partial instead of the full page.
-func (a *Application) EventsPartialHandler(w http.ResponseWriter, r *http.Request) {
+// browseData runs the browse query for the request's filters and builds
+// what event_grid needs, including the URL of the next page if there
+// may be one. Only upcoming events are listed.
+func (a *Application) browseData(r *http.Request) (map[string]any, error) {
 	filter, verr := eventFilters(r)
 	if verr != nil {
-		filter = theticket.EventFilter{Name: filter.Name, Location: filter.Location, Category: filter.Category}
+		filter = theticket.EventFilter{Name: filter.Name, Location: filter.Location, Category: filter.Category, Limit: theticket.DefaultPageSize}
 	}
+	filter.Upcoming = true
 	events, err := a.TheTicket.GetAllEvents(r.Context(), filter)
 	if err != nil {
-		a.serverError(w, err)
-		return
+		return nil, err
 	}
 
-	data := map[string]any{"Events": buildEventCards(events)}
-	if err := a.Templates.RenderPartial(w, http.StatusOK, "home.tmpl", "event_grid", data); err != nil {
-		a.serverError(w, err)
+	page := filter.Offset/filter.Limit + 1
+	nextURL := ""
+	if len(events) == filter.Limit {
+		q := url.Values{}
+		for _, key := range []string{"eventName", "location", "category"} {
+			if v := r.URL.Query().Get(key); v != "" {
+				q.Set(key, v)
+			}
+		}
+		q.Set("page", strconv.Itoa(page+1))
+		nextURL = "/events-partial?" + q.Encode()
 	}
+	return map[string]any{
+		"Events":   buildEventCards(events),
+		"Page":     page,
+		"NextURL":  nextURL,
+		"Filtered": filter.Name != "" || filter.Location != "" || filter.Category != "",
+		"Filter":   filter,
+	}, nil
 }
 
 // responseRecorder is a minimal http.ResponseWriter that buffers what's
@@ -81,9 +99,12 @@ func (r *responseRecorder) WriteHeader(status int)      { r.status = status }
 
 // LoginPageHandler renders the login page on a normal GET.
 func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
-	if err := a.Templates.Render(w, http.StatusOK, "login.tmpl", map[string]any{}); err != nil {
-		a.serverError(w, err)
+	next := safeNext(r.URL.Query().Get("next"))
+	if _, ok := a.authenticate(r); ok {
+		http.Redirect(w, r, cmp.Or(next, "/"), http.StatusSeeOther)
+		return
 	}
+	a.render(w, http.StatusOK, "login.tmpl", map[string]any{"Next": next})
 }
 
 // LoginFormHandler wraps LoginUser the same way SignupFormHandler wraps
@@ -100,8 +121,12 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var submitted dto
+	var submitted struct {
+		dto
+		Next string `json:"next"`
+	}
 	_ = json.Unmarshal(bodyBytes, &submitted)
+	next := safeNext(submitted.Next)
 
 	r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	rec := newResponseRecorder()
@@ -111,6 +136,7 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 		data := map[string]any{
 			"Email": submitted.EmailAddress,
 			"Error": "Incorrect email or password.",
+			"Next":  next,
 		}
 		if err := a.Templates.RenderPartial(w, rec.status, "login.tmpl", "login_form", data); err != nil {
 			a.serverError(w, err)
@@ -126,13 +152,16 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Set-Cookie", cookie)
 	}
 
-	w.Header().Set("HX-Redirect", "/dashboard")
+	w.Header().Set("HX-Redirect", cmp.Or(next, "/dashboard"))
 	w.WriteHeader(http.StatusOK)
 }
+
 func (a *Application) SignupPageHandler(w http.ResponseWriter, r *http.Request) {
-	if err := a.Templates.Render(w, http.StatusOK, "signup.tmpl", map[string]any{}); err != nil {
-		a.serverError(w, err)
+	if _, ok := a.authenticate(r); ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
 	}
+	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{})
 }
 
 // SignupFormHandler is the htmx target for the signup form. It doesn't

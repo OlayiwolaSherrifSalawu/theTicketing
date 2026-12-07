@@ -1,0 +1,25 @@
+{{define "title"}}My Tickets{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main class="mx-auto max-w-3xl px-4 py-8">
+  <h1 class="text-3xl font-bold text-ink">My Tickets</h1>
+
+  <div class="mt-6">{{template "flash" .}}</div>
+
+  {{if .Tickets}}
+  <div class="space-y-4">
+    {{range .Tickets}}{{template "ticket_row" .}}{{end}}
+  </div>
+  {{else}}
+  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">You haven't booked any tickets yet.</p>
+    <p class="mt-1 text-sm text-ink-soft">Find an event you like and your bookings will appear here.</p>
+    <a href="/" class="mt-4 inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Browse events</a>
+  </div>
+  {{end}}
+</main>
+
+{{template "footer" .}}
+{{end}}

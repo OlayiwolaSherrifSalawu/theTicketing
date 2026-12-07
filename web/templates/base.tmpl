@@ -6,11 +6,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{block "title" .}}theTicketing{{end}} · theTicketing</title>
   <link rel="stylesheet" href="/static/css/output.css" />
+  <!-- htmx 2 discards 4xx bodies by default. Our forms answer validation
+       failures with 400/401/409/422 and an HTML fragment showing the error,
+       so those must be swapped in like a success. -->
+  <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"(400|401|409|422)","swap":true,"error":false},{"code":"[45]..","swap":false,"error":true}]}' />
   <script src="/static/js/htmx.min.js"></script>
   <script src="/static/js/htmx-json-enc.js"></script>
 </head>
-<body class="min-h-screen bg-brand-50 font-sans text-ink antialiased">
+<body class="flex min-h-screen flex-col bg-brand-50 font-sans text-ink antialiased">
   {{block "content" .}}{{end}}
+  <script>
+    // Dates arrive from the server in UTC. Show them in the viewer's own
+    // timezone, and send that timezone with forms that take a date. Runs on
+    // page load and on every fragment htmx swaps in.
+    htmx.onLoad(function (root) {
+      function all(sel) {
+        var found = Array.prototype.slice.call(root.querySelectorAll(sel));
+        if (root.matches && root.matches(sel)) found.unshift(root);
+        return found;
+      }
+      var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      all("time[data-local]").forEach(function (el) {
+        var d = new Date(el.getAttribute("datetime"));
+        if (isNaN(d)) return;
+        var kind = el.getAttribute("data-local");
+        if (kind === "date") {
+          el.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        } else if (kind === "time") {
+          el.textContent = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+        }
+      });
+      all("input[data-utc]").forEach(function (el) {
+        var d = new Date(el.getAttribute("data-utc"));
+        if (isNaN(d)) return;
+        var local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+        el.value = local.toISOString().slice(0, 16);
+        el.removeAttribute("data-utc");
+      });
+      all("input[name=tz]").forEach(function (el) { if (zone) el.value = zone; });
+    });
+  </script>
 </body>
 </html>
 {{end}}
