@@ -1,0 +1,6 @@
+# Keep secrets and local clutter out of the build context.
+.git
+.github
+*.env
+node_modules
+tmp

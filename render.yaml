@@ -1,0 +1,49 @@
+# Render Blueprint: one web service built from the Dockerfile, plus a
+# managed Postgres it reaches over Render's private network.
+# Deploy: Render dashboard -> New -> Blueprint -> pick this repository.
+services:
+  - type: web
+    name: theticketing
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      # HS256 signing key, generated once by Render (256 random bits).
+      - key: JWT
+        generateValue: true
+      # Publish the sample events so the demo has something to book.
+      - key: SeedDemo
+        value: "true"
+      - key: Host
+        fromDatabase:
+          name: theticketing-db
+          property: host
+      - key: Port
+        fromDatabase:
+          name: theticketing-db
+          property: port
+      - key: User
+        fromDatabase:
+          name: theticketing-db
+          property: user
+      - key: Password
+        fromDatabase:
+          name: theticketing-db
+          property: password
+      - key: Database
+        fromDatabase:
+          name: theticketing-db
+          property: database
+
+databases:
+  - name: theticketing-db
+    plan: free
+    region: frankfurt
+    databaseName: theticketing
+    user: theticketing
+    postgresMajorVersion: "16"
+    # Private network only: no connections from the internet.
+    ipAllowList: []
