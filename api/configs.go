@@ -68,25 +68,30 @@ func NewAppInterface(s *Application) AppInterface {
 func (a *Application) Run() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
-	flag.StringVar(&a.Port, "port", ":4000", "Port Address")
+	flag.StringVar(&a.Port, "port", defaultListenAddr(), "listen address")
 	flag.Parse()
 
-	// creating a server
-	newMux := a.routers()
 	serve := http.Server{
 		Addr:     a.Port,
-		Handler:  newMux,
+		Handler:  a.routers(),
 		ErrorLog: a.ErroMessage,
+		// Bound how long a slow or stalled client can hold a connection.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
+	serveErr := make(chan error, 1)
 	go func() {
-		a.InfoLogger.Printf("started server on port %s\n", a.Port)
-		err := serve.ListenAndServe()
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			a.ErroMessage.Println(err)
-			return
-		}
+		a.InfoLogger.Printf("started server on %s\n", a.Port)
+		serveErr <- serve.ListenAndServe()
 	}()
-	<-quit
+	select {
+	case err := <-serveErr:
+		// Exit instead of idling, so a host can restart the process.
+		a.ErroMessage.Fatal(err)
+	case <-quit:
+	}
 	a.InfoLogger.Println("Shutting down server..")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -96,6 +101,16 @@ func (a *Application) Run() {
 		return
 	}
 	a.InfoLogger.Println("Server shutdown properly")
+}
+
+// defaultListenAddr is ":$PORT" when the host sets PORT (as Render and most
+// platforms do), else ":4000". PORT is the HTTP port; the database port is
+// the separate, case-sensitive Port variable.
+func defaultListenAddr() string {
+	if p := os.Getenv("PORT"); p != "" {
+		return ":" + p
+	}
+	return ":4000"
 }
 
 // CreateConnection builds a Postgres connector from environment variables

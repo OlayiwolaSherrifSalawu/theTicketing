@@ -62,6 +62,9 @@ func (a *Application) routers() http.Handler {
 	// dependency, works offline).
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
 
+	// Health check for the hosting platform.
+	mux.HandleFunc("GET /healthz", a.HealthHandler)
+
 	// Anything unmatched: the 404 page for browsers, JSON for API clients.
 	mux.HandleFunc("/", a.NotFoundHandler)
 
