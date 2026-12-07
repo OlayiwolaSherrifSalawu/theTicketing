@@ -6,7 +6,7 @@ An event ticketing platform written in Go. People browse and search events, orga
 
 The backend is a JSON API built on the standard library's `net/http` router and PostgreSQL. Server-rendered pages use Go templates, htmx and Tailwind, with no client-side framework.
 
-**Contents:** [Features](#features) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Configuration](#configuration) · [Architecture](#architecture) · [API reference](#api-reference) · [Testing](#testing) · [Project structure](#project-structure) · [Roadmap](#roadmap)
+**Contents:** [Features](#features) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deploying to Render](#deploying-to-render) · [Architecture](#architecture) · [API reference](#api-reference) · [Testing](#testing) · [Project structure](#project-structure) · [Roadmap](#roadmap)
 
 ---
 
@@ -91,6 +91,25 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `SSLMode` | no | `prefer` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full` |
 | `JWT` | yes | – | HS256 signing key of **at least 32 bytes**. The server won't start without it |
 | `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
+| `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
+| `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
+
+## Deploying to Render
+
+[`render.yaml`](render.yaml) is a Render Blueprint. It defines the web service, built from the [`Dockerfile`](Dockerfile), and a managed PostgreSQL 16 database.
+
+1. In the Render dashboard choose **New → Blueprint** and select this repository.
+2. Render creates the database and the service. It generates the `JWT` secret, wires the database settings in from the database, and turns on `SeedDemo`.
+3. On startup the app runs its migrations and publishes the sample events. Render waits for `GET /healthz`, which reports whether the database is reachable, before it sends traffic.
+
+Pushes to `main` redeploy automatically.
+
+- **The database is private.** It accepts connections only from Render's internal network.
+- **Free-plan limits:**
+  - Free web services sleep after a period without traffic, so the first request after that takes a while.
+  - Free databases expire after a fixed period. Check Render's current plan limits, and move to a paid database plan to keep the data.
+
+The `Dockerfile` has two targets. The default is a small production image: a static binary on distroless, running as a non-root user. `docker compose` uses the `dev` target, which runs live reload with `air`.
 
 ## Architecture
 
@@ -359,10 +378,11 @@ CI ([`.github/workflows/go.yml`](.github/workflows/go.yml)) runs build, `go vet`
 
 ```
 cmd/                  server entry point (main.go) and seed command (seed/)
+render.yaml           Render Blueprint: web service and Postgres
 api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
 pkg/model/            domain types (User, Event, Ticket, Artist)
 pkg/model/theticket/  PostgreSQL store: queries, transactions, sentinel errors
-pkg/data/             bulk import of the artist dataset
+pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
 ```
