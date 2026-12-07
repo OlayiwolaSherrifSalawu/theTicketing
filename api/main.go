@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
 	"log"
 	"os"
+	"time"
+
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/data"
 )
 
 func Run() {
@@ -25,6 +29,22 @@ func Run() {
 	if err != nil {
 		errLog.Fatal(err)
 	}
+	if os.Getenv("SeedDemo") == "true" {
+		seedDemo(app, errLog)
+	}
 
 	NewAppInterface(app).Run()
+}
+
+// seedDemo stocks a demo deployment with sample events. A failure is logged
+// rather than fatal: the site still works without them.
+func seedDemo(app *Application, errLog *log.Logger) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	n, err := data.SeedDemo(ctx, app.TheTicket, time.Now())
+	if err != nil {
+		errLog.Printf("seeding demo events: %v", err)
+		return
+	}
+	app.InfoLogger.Printf("demo: published %d sample events", n)
 }
