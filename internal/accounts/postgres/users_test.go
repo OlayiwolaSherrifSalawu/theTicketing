@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
 	"github.com/google/uuid"
 )
 
@@ -25,8 +25,7 @@ func TestUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	api.MigrationsSource = "file://../../../database"
-	if err := api.RunDBMigration(db); err != nil {
+	if err := database.Migrate(db, "../../../database"); err != nil {
 		t.Fatal(err)
 	}
 	users := &postgres.Users{DB: db}

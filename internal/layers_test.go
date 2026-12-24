@@ -40,3 +40,24 @@ func TestLayers(t *testing.T) {
 		t.Fatal("found no domain or app files to check")
 	}
 }
+
+// TestWebHasNoQueries keeps database code out of the web layer: it may only
+// reach a store through an area's app package.
+func TestWebHasNoQueries(t *testing.T) {
+	files, _ := filepath.Glob("web/*.go")
+	if len(files) == 0 {
+		t.Fatal("found no web files to check")
+	}
+	for _, file := range files {
+		f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range f.Imports {
+			path, _ := strconv.Unquote(spec.Path.Value)
+			if path == "database/sql" || path == "github.com/lib/pq" || strings.HasSuffix(path, "/postgres") || strings.HasSuffix(path, "internal/database") {
+				t.Errorf("%s must not import %s", file, path)
+			}
+		}
+	}
+}

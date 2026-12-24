@@ -125,7 +125,7 @@ flowchart LR
     Browser["Browser (htmx pages)"] --> MW
     Client["API client"] --> MW
     subgraph app["Go server: cmd"]
-        MW["Middleware: recover, headers, logging, auth"] --> H["Handlers: api"]
+        MW["Middleware: recover, headers, logging, auth"] --> H["Handlers: internal/web"]
         H --> T["Templates: web"]
         H --> A["Accounts: internal/accounts"]
         H --> K["Ticketing: internal/ticketing"]
@@ -135,7 +135,7 @@ flowchart LR
     K --> DB
     N --> DB[("PostgreSQL")]
     N --> Sites["Luma, Eventbrite, shared links"]
-    Seed["cmd/seed"] --> F["Fetcher: api/injestion.go"] --> D["pkg/data SaveData"] --> DB
+    Seed["cmd/seed"] --> F["Dataset: internal/seed"] --> DB
 ```
 
 **Request flow:**
@@ -154,7 +154,7 @@ flowchart LR
   Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
 - **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
 - **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
-- **One set of rules for the API and the pages.** The login and signup forms call the JSON handlers through a small response recorder. The event and booking pages call the same `internal/ticketing/app` actions as the API, so a rule changes in one place.
+- **One set of rules for the API and the pages.** The pages and the API call the same `app` actions, so a rule changes in one place.
 - **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
 
 - **Discovery never makes a visitor wait on another site.** Listings are read in the background, at most every 12 hours per city, and searches run against the database. The fetcher reads only the schema.org data in public listing pages, sends four spaced-out requests per city, and stops asking a source the first time it refuses. X and Instagram disallow automated access, so the page links to a search there instead.
@@ -405,7 +405,8 @@ CI ([`.github/workflows/go.yml`](.github/workflows/go.yml)) runs build, `go vet`
 ```
 cmd/                  server entry point (main.go) and seed command (seed/)
 render.yaml           Render Blueprint: web service and Postgres
-api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
+internal/server/      puts the site together and runs it
+internal/web/         routes, middleware, pages and the JSON API, with no rules or queries
 internal/accounts/    sign-up, login and the moderator, in three layers:
   domain/             the rules, with no web or database code
   app/                what people can do: sign up, log in, stay logged in
@@ -413,13 +414,14 @@ internal/accounts/    sign-up, login and the moderator, in three layers:
 internal/ticketing/   events, seats, bookings and private invites, in the same three layers
 internal/discovery/   events on other sites, places, shared links and reports, in the same layers, plus:
   sites/              the only code that contacts other websites
-pkg/model/            the artist dataset that cmd/seed imports
-pkg/data/             bulk import of the artist dataset, and the demo events
+internal/database/    connects to PostgreSQL and applies the migrations
+internal/seed/        the demo events, and the import of the artist dataset
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
+docs/diagrams/        design sketches (draw.io)
 ```
 
-The code is moving to domain-driven design one area at a time. Accounts, ticketing and discovery are done; the web layer comes next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
+The code follows domain-driven design: accounts, ticketing and discovery each keep their rules in `domain`, their actions in `app` and their queries in `postgres`. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code, or if `internal/web` reaches for the database itself.
 
 ## Roadmap
 

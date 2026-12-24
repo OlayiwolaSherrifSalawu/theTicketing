@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
 	"github.com/google/uuid"
@@ -35,8 +35,7 @@ func openStore(t *testing.T) store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	api.MigrationsSource = "file://../../../database"
-	if err := api.RunDBMigration(db); err != nil {
+	if err := database.Migrate(db, "../../../database"); err != nil {
 		t.Fatal(err)
 	}
 	return store{db, &postgres.Events{DB: db}, &postgres.Bookings{DB: db}}
