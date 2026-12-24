@@ -12,6 +12,7 @@ func (a *Application) Routes() http.Handler {
 	mux.HandleFunc("POST /login", a.LoginUser)
 	mux.HandleFunc("POST /logout", a.LogoutHandler)
 	mux.Handle("GET /me", auth(a.MeHandler))
+	mux.Handle("DELETE /me", auth(a.DeleteMeHandler))
 
 	// JSON API — events. Browsing is public; writing needs a login and,
 	// for update/delete, ownership.
@@ -37,6 +38,8 @@ func (a *Application) Routes() http.Handler {
 	// target for the login form gets its own path.
 	mux.HandleFunc("GET /login", a.LoginPageHandler)
 	mux.HandleFunc("POST /login-form", a.LoginFormHandler)
+	mux.Handle("GET /account", auth(a.AccountPageHandler))
+	mux.Handle("POST /account/delete", auth(a.DeleteAccountFormHandler))
 
 	// "{$}" matches exactly "/" (not a subtree) so it doesn't swallow
 	// every unmatched path as the homepage.

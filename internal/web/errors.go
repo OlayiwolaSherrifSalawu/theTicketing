@@ -61,6 +61,8 @@ func clientFault(err error) (int, *apiError, bool) {
 		return fault(http.StatusForbidden, "", "You don't have permission to change this.")
 	case errors.Is(err, accounts.ErrBadCredentials):
 		return fault(http.StatusUnauthorized, "", "Incorrect email or password.")
+	case errors.Is(err, accounts.ErrIsModerator):
+		return fault(http.StatusConflict, "", "This account reviews reported links, so it can't be deleted.")
 	case errors.Is(err, accounts.ErrEmailTaken):
 		return fault(http.StatusConflict, "emailAddress", "An account with this email already exists.")
 	case errors.Is(err, accounts.ErrUserNameTaken):

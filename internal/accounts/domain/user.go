@@ -22,6 +22,7 @@ var (
 	ErrEmailTaken     = errors.New("email address already registered")
 	ErrUserNameTaken  = errors.New("username already taken")
 	ErrBadCredentials = errors.New("incorrect email or password")
+	ErrIsModerator    = errors.New("the moderator's account can't be deleted")
 )
 
 // User is a registered person.
@@ -44,6 +45,8 @@ type Users interface {
 	ByID(ctx context.Context, id string) (*User, error)
 	// ByEmail ignores upper and lower case.
 	ByEmail(ctx context.Context, email string) (*User, error)
+	// Delete removes the account and everything that belongs to it, or nothing.
+	Delete(ctx context.Context, id string) error
 }
 
 // InvalidError says which part of a sign-up is wrong, in words that can be

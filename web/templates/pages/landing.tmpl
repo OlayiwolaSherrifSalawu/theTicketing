@@ -4,6 +4,7 @@
 {{template "nav" .}}
 
 <main>
+  {{if .Flash}}<div class="mx-auto w-full max-w-6xl px-4 pt-6">{{template "flash" .}}</div>{{end}}
   <header class="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-14 lg:py-20 {{if .Next}}lg:grid-cols-[1.15fr_1fr]{{end}}">
     <div class="min-w-0">
       <h1 class="text-4xl font-bold tracking-tight text-balance text-ink sm:text-6xl">See what's on. Book your seat.</h1>

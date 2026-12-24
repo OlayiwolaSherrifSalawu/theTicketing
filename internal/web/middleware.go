@@ -2,13 +2,16 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
+
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 )
 
-// userKey is where RequireAuthentication keeps the user ID in the context.
+// userKey is where RequireAuthentication keeps the user in the context.
 type userKey struct{}
 
 func (a *Application) LogMessage(next http.Handler) http.Handler {
@@ -46,6 +49,8 @@ func (a *Application) RecoverPanic(next http.Handler) http.Handler {
 		})
 }
 
+// RequireAuthentication lets members through. Tokens outlive a deleted
+// account, so it checks that the account still exists.
 func (a *Application) RequireAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +59,16 @@ func (a *Application) RequireAuthentication(next http.Handler) http.Handler {
 				a.unauthorized(w, r)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, userID)))
+			user, err := a.Accounts.User(r.Context(), userID)
+			if errors.Is(err, accounts.ErrNotFound) {
+				a.unauthorized(w, r)
+				return
+			}
+			if err != nil {
+				a.serverError(w, err)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
 		})
 }
 
@@ -100,6 +114,9 @@ func (a *Application) getToken(r *http.Request) string {
 }
 
 func extractUserFromContext(ctx context.Context) (string, bool) {
-	val, ok := ctx.Value(userKey{}).(string)
-	return val, ok && val != ""
+	user, ok := ctx.Value(userKey{}).(*accounts.User)
+	if !ok {
+		return "", false
+	}
+	return user.ID, true
 }

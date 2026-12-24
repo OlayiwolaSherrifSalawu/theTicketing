@@ -42,7 +42,7 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 	infoLog := log.New(os.Stdout, "INFO:  \t", log.Ldate|log.Ltime)
 	return &web.Application{
 		Accounts: &accountsapp.Service{
-			Users:     &accountsdb.Users{DB: db},
+			Users:     &accountsdb.Users{DB: db, BeforeDelete: ticketingdb.RemoveMember},
 			Tokens:    tokens,
 			Moderator: accounts.NewModerator(os.Getenv("AdminEmail")),
 		},

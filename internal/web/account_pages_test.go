@@ -21,10 +21,16 @@ func (brokenUsers) ByEmail(context.Context, string) (*accounts.User, error) {
 	return nil, errDown
 }
 
+func (brokenUsers) ByID(context.Context, string) (*accounts.User, error) { return nil, errDown }
+
 // noUsers is a store with nobody in it.
 type noUsers struct{ accounts.Users }
 
 func (noUsers) ByEmail(context.Context, string) (*accounts.User, error) {
+	return nil, accounts.ErrNotFound
+}
+
+func (noUsers) ByID(context.Context, string) (*accounts.User, error) {
 	return nil, accounts.ErrNotFound
 }
 

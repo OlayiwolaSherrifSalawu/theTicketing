@@ -13,6 +13,7 @@ import (
 	"time"
 
 	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
@@ -22,8 +23,15 @@ import (
 
 const testSecret = "test-secret-that-is-at-least-32-bytes-long"
 
-// newTestApp builds an Application with no stores. Only use it for paths that
-// are rejected before any query runs.
+// anyUser is an account store where every ID has an account.
+type anyUser struct{ accounts.Users }
+
+func (anyUser) ByID(_ context.Context, id string) (*accounts.User, error) {
+	return &accounts.User{ID: id, UserName: "ada", EmailAddress: "ada@example.com"}, nil
+}
+
+// newTestApp builds an Application whose only store is anyUser. Only use it
+// for paths that are rejected before any other query runs.
 func newTestApp(t *testing.T) *Application {
 	t.Helper()
 	tokens, err := accountsapp.NewTokens(testSecret)
@@ -35,7 +43,7 @@ func newTestApp(t *testing.T) *Application {
 		t.Fatal(err)
 	}
 	return &Application{
-		Accounts:    &accountsapp.Service{Tokens: tokens},
+		Accounts:    &accountsapp.Service{Tokens: tokens, Users: anyUser{}},
 		Ticketing:   &ticketingapp.Service{},
 		Discovery:   &discoveryapp.Service{},
 		Templates:   templates,
@@ -103,6 +111,16 @@ func TestRequireAuthentication(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || gotUser != "u2" {
 		t.Errorf("cookie auth: status %d user %q", rec.Code, gotUser)
+	}
+
+	// A valid token stops working once its account is gone, but an outage
+	// isn't mistaken for that.
+	for want, users := range map[int]accounts.Users{http.StatusUnauthorized: noUsers{}, http.StatusInternalServerError: brokenUsers{}} {
+		app.Accounts.Users = users
+		rec = httptest.NewRecorder()
+		if h.ServeHTTP(rec, req); rec.Code != want {
+			t.Errorf("%T: status %d, want %d", users, rec.Code, want)
+		}
 	}
 
 	// A browser navigating to a page is sent to the login screen.
