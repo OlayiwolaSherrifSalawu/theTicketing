@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 	"github.com/google/uuid"
@@ -12,7 +13,7 @@ import (
 
 // DemoOrganizerEmail owns the sample events on a demo deployment. The
 // .invalid domain can never receive mail, and the account's password is
-// not a bcrypt hash, so nobody can log in as it.
+// locked, so nobody can log in as it.
 const DemoOrganizerEmail = "demo-organizer@theticketing.invalid"
 
 const demoOrganizerName = "theticketing-demo"
@@ -54,8 +55,8 @@ var demoEvents = []demoEvent{
 // event that doesn't already have an upcoming copy, dated relative to now.
 // Calling it on every start is safe, and it tops the set back up as old
 // sample events pass. It returns how many events it published.
-func SeedDemo(ctx context.Context, store *theticket.TheTicketModel, now time.Time) (int, error) {
-	organizer, err := demoOrganizer(ctx, store, now)
+func SeedDemo(ctx context.Context, users accounts.Users, store *theticket.TheTicketModel, now time.Time) (int, error) {
+	organizer, err := demoOrganizer(ctx, users, now)
 	if err != nil {
 		return 0, err
 	}
@@ -96,21 +97,20 @@ func SeedDemo(ctx context.Context, store *theticket.TheTicketModel, now time.Tim
 	return published, nil
 }
 
-func demoOrganizer(ctx context.Context, store *theticket.TheTicketModel, now time.Time) (*model.User, error) {
-	u := &model.User{}
-	err := store.GetByEmail(ctx, DemoOrganizerEmail, u)
+func demoOrganizer(ctx context.Context, users accounts.Users, now time.Time) (*accounts.User, error) {
+	u, err := users.ByEmail(ctx, DemoOrganizerEmail)
 	if err == nil {
 		return u, nil
 	}
-	if !errors.Is(err, theticket.ErrNotFound) {
+	if !errors.Is(err, accounts.ErrNotFound) {
 		return nil, err
 	}
-	u = &model.User{
+	u = &accounts.User{
 		ID:           uuid.NewString(),
 		UserName:     demoOrganizerName,
 		EmailAddress: DemoOrganizerEmail,
-		TimeStamp:    now,
-		HashPassword: "!", // not a bcrypt hash: every password is rejected
+		CreatedAt:    now,
+		PasswordHash: accounts.LockedPassword,
 	}
-	return u, store.Insert(ctx, u)
+	return u, users.Add(ctx, u)
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 	_ "time/tzdata" // so form timezones resolve even on hosts without zoneinfo
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
@@ -43,7 +44,7 @@ func (a *Application) pageData(r *http.Request, active string) map[string]any {
 	user := a.currentUser(r)
 	return map[string]any{
 		"User":   user,
-		"Admin":  a.isAdmin(user),
+		"Admin":  a.Accounts.IsModerator(user),
 		"Active": active,
 		"Year":   time.Now().Year(),
 		"Flash":  flashMessages[r.URL.Query().Get("msg")],
@@ -52,16 +53,14 @@ func (a *Application) pageData(r *http.Request, active string) map[string]any {
 
 // currentUser returns the logged-in user, or nil for guests and for
 // tokens whose user no longer exists.
-func (a *Application) currentUser(r *http.Request) *model.User {
+func (a *Application) currentUser(r *http.Request) *accounts.User {
 	id, ok := extractUserFromContext(r.Context())
 	if !ok {
 		if id, ok = a.authenticate(r); !ok {
 			return nil
 		}
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	user, err := a.TheTicket.GetByID(ctx, id)
+	user, err := a.Accounts.User(r.Context(), id)
 	if err != nil {
 		return nil
 	}
@@ -138,7 +137,7 @@ func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*model.
 	return event, true
 }
 
-func isOwner(e *model.Event, user *model.User) bool {
+func isOwner(e *model.Event, user *accounts.User) bool {
 	return user != nil && e.OrganizerId != nil && *e.OrganizerId == user.ID
 }
 
@@ -161,7 +160,7 @@ type bookingPanel struct {
 	Invite      string // "?invite=..." for visitors using an invite link
 }
 
-func newBookingPanel(e *model.Event, user *model.User, qty int, errMsg, invite string) bookingPanel {
+func newBookingPanel(e *model.Event, user *accounts.User, qty int, errMsg, invite string) bookingPanel {
 	card := buildEventCard(e)
 	maxQty := min(theticket.MaxTicketsPerBooking, e.AvailableTickets)
 	qty = max(1, min(qty, maxQty))
@@ -191,7 +190,7 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	data := a.pageData(r, "")
 	data["Event"] = event
 	data["Card"] = buildEventCard(event)
-	user := data["User"].(*model.User)
+	user := data["User"].(*accounts.User)
 	data["Booking"] = newBookingPanel(event, user, 1, "", inviteQuery(r, event))
 	if event.IsPrivate() && isOwner(event, user) {
 		data["InviteURL"] = a.inviteURL(r, event)

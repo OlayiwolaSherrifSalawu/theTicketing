@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 )
 
@@ -80,7 +81,7 @@ func TestParseEventFormUsesBrowserTimezone(t *testing.T) {
 // than in front of a visitor.
 func TestTemplatesRender(t *testing.T) {
 	app := newTestApp(t)
-	user := &model.User{ID: "u1", UserName: "ada"}
+	user := &accounts.User{ID: "u1", UserName: "ada"}
 	owner := "u1"
 	future := time.Now().Add(48 * time.Hour)
 	event := &model.Event{Id: "e1", EventName: "Jazz <Night>", Location: "Lagos", StartTime: future,
@@ -93,7 +94,7 @@ func TestTemplatesRender(t *testing.T) {
 	cancelled := *ticket
 	cancelled.Status = model.TicketCancelled
 
-	base := func(u *model.User) map[string]any {
+	base := func(u *accounts.User) map[string]any {
 		return map[string]any{"User": u, "Active": "browse", "Year": 2030, "Flash": "Saved."}
 	}
 	with := func(m map[string]any, kv ...any) map[string]any {
@@ -120,12 +121,12 @@ func TestTemplatesRender(t *testing.T) {
 		{"browse.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
 		{"browse.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
 		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
-		{"event.tmpl", with(base(&model.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &model.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
+		{"event.tmpl", with(base(&accounts.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &accounts.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
 			// The picker must not inherit the form's outerHTML swap, or the
 			// first change replaces #booking-total and later ones do nothing.
 			`hx-target="#booking-total" hx-trigger="change" hx-swap="innerHTML"`}},
 		{"event.tmpl", with(base(user), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, user, 1, "", "")), []string{"You're the organizer", "38 of 50 tickets sold", "/event/e1/edit"}},
-		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &model.User{ID: "u2"}, 1, "", "")), []string{"already started"}},
+		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &accounts.User{ID: "u2"}, 1, "", "")), []string{"already started"}},
 		{"manage_event.tmpl", with(base(user), "Form", form), []string{"Create an event", "Start time must be in the future.", `aria-invalid="true"`}},
 		{"manage_event.tmpl", with(base(user), "Form", editEventForm(event)), []string{"Save changes", "Delete event", "38 already sold", `data-utc=`}},
 		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{{Event: event, Card: buildEventCard(event), Sold: 38}}), []string{"38</span> of 50 sold"}},

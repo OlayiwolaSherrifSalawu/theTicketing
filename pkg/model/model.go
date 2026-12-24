@@ -6,14 +6,6 @@ import (
 
 // data model Define Data model
 
-type User struct {
-	ID           string    `json:"id"`
-	UserName     string    `json:"userName"`
-	EmailAddress string    `json:"emailAddress"`
-	TimeStamp    time.Time `json:"timeStamp"`
-	HashPassword string    `json:"-"`
-}
-
 type Event struct {
 	Id               string    `json:"id"`
 	AritistId        *string   `json:"artistid,omitempty"`

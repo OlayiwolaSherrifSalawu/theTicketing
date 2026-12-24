@@ -1,16 +1,12 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
-	"github.com/google/uuid"
-	"golang.org/x/crypto/bcrypt"
+	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 )
 
 const (
@@ -24,6 +20,18 @@ type dto struct {
 	Password     string `json:"password"`
 }
 
+// userJSON is an account as the API sends it: never with the password hash.
+type userJSON struct {
+	ID           string    `json:"id"`
+	UserName     string    `json:"userName"`
+	EmailAddress string    `json:"emailAddress"`
+	TimeStamp    time.Time `json:"timeStamp"`
+}
+
+func newUserJSON(u *accounts.User) userJSON {
+	return userJSON{u.ID, u.UserName, u.EmailAddress, u.CreatedAt}
+}
+
 // CreateUserHandler registers a user. 201 with the user on success, 422
 // on invalid input, 409 when the email or username is taken.
 func (a *Application) CreateUserHandler(w http.ResponseWriter, r *http.Request) {
@@ -32,30 +40,17 @@ func (a *Application) CreateUserHandler(w http.ResponseWriter, r *http.Request) 
 		a.clientErrorJSON(w, http.StatusBadRequest, "", "Request body must be valid JSON.")
 		return
 	}
-	if verr := validateSignup(&input); verr != nil {
-		a.clientErrorJSON(w, http.StatusUnprocessableEntity, verr.Field, verr.Message)
+	user, err := a.Accounts.SignUp(r.Context(), accounts.SignUp(input))
+	var invalid *accounts.InvalidError
+	if errors.As(err, &invalid) {
+		a.clientErrorJSON(w, http.StatusUnprocessableEntity, invalid.Field, invalid.Message)
 		return
 	}
-	hash, err := hashPassword(input.Password)
 	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-
-	user := &model.User{
-		ID:           uuid.New().String(),
-		UserName:     input.UserName,
-		EmailAddress: input.EmailAddress,
-		TimeStamp:    time.Now(),
-		HashPassword: hash,
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.TheTicket.Insert(ctx, user); err != nil {
 		a.storeError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusCreated, user); err != nil {
+	if err := writeJSON(w, http.StatusCreated, newUserJSON(user)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -69,32 +64,18 @@ func (a *Application) LoginUser(w http.ResponseWriter, r *http.Request) {
 		a.clientErrorJSON(w, http.StatusBadRequest, "", "Request body must be valid JSON.")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-
-	user := &model.User{}
-	err := a.TheTicket.GetByEmail(ctx, strings.TrimSpace(input.EmailAddress), user)
-	if errors.Is(err, theticket.ErrNotFound) {
+	token, err := a.Accounts.LogIn(r.Context(), input.EmailAddress, input.Password)
+	if errors.Is(err, accounts.ErrBadCredentials) {
 		a.clientErrorJSON(w, http.StatusUnauthorized, "", "Incorrect email or password.")
 		return
 	}
-	if err != nil {
-		a.serverError(w, err)
-		return
-	}
-	if bcrypt.CompareHashAndPassword([]byte(user.HashPassword), []byte(input.Password)) != nil {
-		a.clientErrorJSON(w, http.StatusUnauthorized, "", "Incorrect email or password.")
-		return
-	}
-
-	token, err := a.generateToken(user.ID)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
 	// The cookie must be set before the body is written: headers are
 	// frozen once the first byte goes out.
-	http.SetCookie(w, a.accessCookie(token, int(tokenLifetime.Seconds())))
+	http.SetCookie(w, a.accessCookie(token, int(accountsapp.TokenLifetime.Seconds())))
 	if err := writeJSON(w, http.StatusOK, map[string]string{"token": token}); err != nil {
 		a.ErroMessage.Println(err)
 	}
@@ -113,14 +94,12 @@ func (a *Application) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 // MeHandler returns the logged-in user.
 func (a *Application) MeHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := extractUserFromContext(r.Context())
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	user, err := a.TheTicket.GetByID(ctx, userID)
+	user, err := a.Accounts.User(r.Context(), userID)
 	if err != nil {
 		a.storeError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusOK, user); err != nil {
+	if err := writeJSON(w, http.StatusOK, newUserJSON(user)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }

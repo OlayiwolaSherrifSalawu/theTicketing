@@ -128,8 +128,10 @@ flowchart LR
         MW["Middleware: recover, headers, logging, auth"] --> H["Handlers: api"]
         H --> V["Validation: api/validation.go"]
         H --> T["Templates: web"]
+        H --> A["Accounts: internal/accounts"]
         H --> S["Store: pkg/model/theticket"]
     end
+    A --> DB
     S --> DB[("PostgreSQL")]
     Seed["cmd/seed"] --> F["Fetcher: api/injestion.go"] --> D["pkg/data SaveData"] --> DB
 ```
@@ -402,13 +404,19 @@ CI ([`.github/workflows/go.yml`](.github/workflows/go.yml)) runs build, `go vet`
 cmd/                  server entry point (main.go) and seed command (seed/)
 render.yaml           Render Blueprint: web service and Postgres
 api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
-pkg/model/            domain types (User, Event, Ticket, Artist)
-pkg/model/theticket/  PostgreSQL store: queries, transactions, sentinel errors
+internal/accounts/    sign-up, login and the moderator, in three layers:
+  domain/             the rules, with no web or database code
+  app/                what people can do: sign up, log in, stay logged in
+  postgres/           stores accounts in PostgreSQL
+pkg/model/            domain types (Event, Ticket, Artist)
+pkg/model/theticket/  PostgreSQL store for events and tickets: queries, transactions, sentinel errors
 pkg/discover/         finds events on other sites: fetching, parsing, places, search, shared links
 pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
 ```
+
+The code is moving to domain-driven design one area at a time. Accounts are done; ticketing, discovery and the web layer come next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
 
 ## Roadmap
 

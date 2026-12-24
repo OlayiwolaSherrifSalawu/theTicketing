@@ -105,36 +105,6 @@ func TestFetcher(t *testing.T) {
 	}
 }
 
-func TestValidateSignup(t *testing.T) {
-	tests := []struct {
-		in    dto
-		field string
-	}{
-		{dto{"ola", "Ola@Example.com ", "password1"}, ""},
-		{dto{"ol", "ola@example.com", "password1"}, "userName"},
-		{dto{"ola", "not-an-email", "password1"}, "emailAddress"},
-		{dto{"ola", "Ola <ola@example.com>", "password1"}, "emailAddress"},
-		{dto{"ola", "ola@example.com", "short"}, "password"},
-		{dto{"ola", "ola@example.com", strings.Repeat("x", 73)}, "password"},
-	}
-	for _, tt := range tests {
-		in := tt.in
-		err := validateSignup(&in)
-		got := ""
-		if err != nil {
-			got = err.Field
-		}
-		if got != tt.field {
-			t.Errorf("validateSignup(%+v) field = %q, want %q", tt.in, got, tt.field)
-		}
-	}
-	d := dto{"ola", "  Ola@Example.com ", "password1"}
-	validateSignup(&d)
-	if d.EmailAddress != "ola@example.com" {
-		t.Errorf("email not normalised: %q", d.EmailAddress)
-	}
-}
-
 func TestEventInputToEvent(t *testing.T) {
 	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 	valid := func() eventInput {
@@ -214,8 +184,8 @@ func TestRequireAuthentication(t *testing.T) {
 		}
 	}
 
-	// The cookie works too, and generateToken's output is accepted.
-	token, err := app.generateToken("u2")
+	// The cookie works too, and an issued token is accepted.
+	token, err := app.Accounts.Tokens.Issue("u2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +224,7 @@ func TestRejectedBeforeDatabase(t *testing.T) {
 	app := newTestApp(t)
 	app.InfoLogger.SetOutput(new(strings.Builder))
 	router := app.routers()
-	token, _ := app.generateToken("11111111-1111-1111-1111-111111111111")
+	token, _ := app.Accounts.Tokens.Issue("11111111-1111-1111-1111-111111111111")
 
 	tests := []struct {
 		method, path, body string

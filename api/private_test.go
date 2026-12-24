@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/google/uuid"
 )
@@ -43,8 +44,8 @@ func TestPrivateEvents(t *testing.T) {
 
 	newUser := func() string {
 		id := uuid.NewString()
-		u := &model.User{ID: id, UserName: "p-" + id[:8], EmailAddress: id + "@example.com", TimeStamp: time.Now(), HashPassword: "!"}
-		if err := app.TheTicket.Insert(ctx, u); err != nil {
+		u := &accounts.User{ID: id, UserName: "p-" + id[:8], EmailAddress: id + "@example.com", CreatedAt: time.Now(), PasswordHash: accounts.LockedPassword}
+		if err := app.Accounts.Users.Add(ctx, u); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = $1", id) })
@@ -70,7 +71,7 @@ func TestPrivateEvents(t *testing.T) {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
 		if user != "" {
-			token, _ := app.generateToken(user)
+			token, _ := app.Accounts.Tokens.Issue(user)
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		rec := httptest.NewRecorder()

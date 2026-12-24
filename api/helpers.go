@@ -8,21 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/lib/pq"
-	"golang.org/x/crypto/bcrypt"
 )
 
 type contexK string
-
-// tokenLifetime is how long a login lasts; the access cookie's MaxAge
-// matches it so the browser drops the cookie when the token expires.
-const tokenLifetime = 12 * time.Hour
 
 func OpenDb(dsn *pq.Connector) (*sql.DB, error) {
 	db := sql.OpenDB(dsn)
@@ -53,22 +46,6 @@ func RunDBMigration(db *sql.DB) error {
 	return nil
 }
 
-func hashPassword(s string) (string, error) {
-	hashByte, err := bcrypt.GenerateFromPassword([]byte(s), 10)
-	if err != nil {
-		return "", err
-	}
-	return string(hashByte), nil
-}
-
-func (a *Application) generateToken(id string) (string, error) {
-	claims := jwt.MapClaims{
-		"userID": id,
-		"exp":    time.Now().Add(tokenLifetime).Unix(),
-	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(a.JWTSecret)
-}
-
 // getToken returns the raw JWT from the Authorization header (API
 // clients) or, failing that, the access cookie (browsers).
 func (a *Application) getToken(r *http.Request) string {
@@ -79,18 +56,6 @@ func (a *Application) getToken(r *http.Request) string {
 		return cookie.Value
 	}
 	return ""
-}
-
-func extractUserFromtoken(token *jwt.Token) (string, error) {
-	claims, ok := token.Claims.(jwt.MapClaims)
-	if !ok || !token.Valid {
-		return "", FAILED_TO_GETID
-	}
-	userID, ok := claims["userID"].(string)
-	if !ok || userID == "" {
-		return "", FAILED_TO_GETID
-	}
-	return userID, nil
 }
 
 func extractUserFromContext(ctx context.Context) (string, bool) {

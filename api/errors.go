@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"runtime/debug"
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 )
 
@@ -34,10 +35,8 @@ func (e ConstantError) Error() string {
 }
 
 const (
-	OPENING_POOL_FAILED       = ConstantError("Failure in creating database pool")
-	MIGRATION_FAILED          = ConstantError("Failed migrations")
-	UNEXPECTED_SIGNING_METHOD = ConstantError("Unexpected Signing Method")
-	FAILED_TO_GETID           = ConstantError("Failed to get id from claims")
+	OPENING_POOL_FAILED = ConstantError("Failure in creating database pool")
+	MIGRATION_FAILED    = ConstantError("Failed migrations")
 )
 
 func (a *Application) clientError(w http.ResponseWriter, status int) {
@@ -57,13 +56,13 @@ func (a *Application) serverError(w http.ResponseWriter, err error) {
 // treats anything else as a server error.
 func (a *Application) storeError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, theticket.ErrNotFound):
+	case errors.Is(err, theticket.ErrNotFound), errors.Is(err, accounts.ErrNotFound):
 		a.clientErrorJSON(w, http.StatusNotFound, "", "Not found.")
 	case errors.Is(err, theticket.ErrForbidden):
 		a.clientErrorJSON(w, http.StatusForbidden, "", "You don't have permission to change this.")
-	case errors.Is(err, theticket.ErrDuplicateEmail):
+	case errors.Is(err, accounts.ErrEmailTaken):
 		a.clientErrorJSON(w, http.StatusConflict, "emailAddress", "An account with this email already exists.")
-	case errors.Is(err, theticket.ErrDuplicateUsername):
+	case errors.Is(err, accounts.ErrUserNameTaken):
 		a.clientErrorJSON(w, http.StatusConflict, "userName", "This username is taken.")
 	case errors.Is(err, theticket.ErrSoldOut):
 		a.clientErrorJSON(w, http.StatusConflict, "quantity", "Not enough tickets left.")

@@ -1,0 +1,86 @@
+// Package domain holds the rules about people's accounts: what makes a
+// valid sign-up, and who moderates the site. It knows nothing about HTTP or
+// the database.
+package domain
+
+import (
+	"context"
+	"errors"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+const (
+	minPasswordBytes = 8
+	maxPasswordBytes = 72 // bcrypt ignores everything past 72 bytes
+)
+
+var (
+	ErrNotFound       = errors.New("account not found")
+	ErrEmailTaken     = errors.New("email address already registered")
+	ErrUserNameTaken  = errors.New("username already taken")
+	ErrBadCredentials = errors.New("incorrect email or password")
+)
+
+// User is a registered person.
+type User struct {
+	ID           string
+	UserName     string
+	EmailAddress string
+	CreatedAt    time.Time
+	PasswordHash string
+}
+
+// LockedPassword is a PasswordHash that no password matches, for accounts
+// nobody should be able to log in to.
+const LockedPassword = "!"
+
+// Users stores accounts. Lookups return ErrNotFound when there is no match,
+// and Add returns ErrEmailTaken or ErrUserNameTaken for duplicates.
+type Users interface {
+	Add(ctx context.Context, u *User) error
+	ByID(ctx context.Context, id string) (*User, error)
+	// ByEmail ignores upper and lower case.
+	ByEmail(ctx context.Context, email string) (*User, error)
+}
+
+// InvalidError says which part of a sign-up is wrong, in words that can be
+// shown to the person signing up.
+type InvalidError struct {
+	Field   string
+	Message string
+}
+
+func (e *InvalidError) Error() string { return e.Message }
+
+// SignUp is what someone provides to open an account.
+type SignUp struct {
+	UserName     string
+	EmailAddress string
+	Password     string
+}
+
+// Validated returns the sign-up tidied up, or an *InvalidError for the first
+// problem found.
+func (s SignUp) Validated() (SignUp, error) {
+	s.UserName = strings.TrimSpace(s.UserName)
+	s.EmailAddress = normalEmail(s.EmailAddress)
+
+	if n := utf8.RuneCountInString(s.UserName); n < 3 || n > 50 {
+		return s, &InvalidError{"userName", "Username must be 3–50 characters."}
+	}
+	if addr, err := mail.ParseAddress(s.EmailAddress); err != nil || addr.Address != s.EmailAddress {
+		return s, &InvalidError{"emailAddress", "Enter a valid email address."}
+	}
+	if len(s.Password) < minPasswordBytes {
+		return s, &InvalidError{"password", "Password must be at least 8 characters long."}
+	}
+	if len(s.Password) > maxPasswordBytes {
+		return s, &InvalidError{"password", "Password must be at most 72 bytes long."}
+	}
+	return s, nil
+}
+
+func normalEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

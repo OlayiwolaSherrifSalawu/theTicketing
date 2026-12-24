@@ -41,7 +41,7 @@ func Run() {
 func seedDemo(app *Application, errLog *log.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	n, err := data.SeedDemo(ctx, app.TheTicket, time.Now())
+	n, err := data.SeedDemo(ctx, app.Accounts.Users, app.TheTicket, time.Now())
 	if err != nil {
 		errLog.Printf("seeding demo events: %v", err)
 		return
