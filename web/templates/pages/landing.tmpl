@@ -1,0 +1,95 @@
+{{define "title"}}See what's on and book your seat{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main>
+  <header class="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-14 lg:py-20 {{if .Next}}lg:grid-cols-[1.15fr_1fr]{{end}}">
+    <div class="min-w-0">
+      <h1 class="text-4xl font-bold tracking-tight text-balance text-ink sm:text-6xl">See what's on. Book your seat.</h1>
+      <p class="mt-5 max-w-xl text-lg text-ink-soft">Concerts, meetups, matches and food festivals, all in one place. Pick an event, choose your tickets and you're in.</p>
+
+      <form action="/events" class="mt-8 flex max-w-xl flex-col gap-3 rounded-2xl border border-hairline bg-white p-3 sm:flex-row">
+        <label class="sr-only" for="landing-name">Event name</label>
+        <input id="landing-name" type="search" name="eventName" placeholder="Search events" class="min-w-0 flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <label class="sr-only" for="landing-location">Location</label>
+        <input id="landing-location" type="search" name="location" placeholder="City or area" class="min-w-0 flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <button type="submit" class="rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Search</button>
+      </form>
+
+      <ul class="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium" aria-label="Browse by category">
+        {{range .Categories}}<li><a href="/events?category={{.}}" class="text-ink-soft underline decoration-brand-500/40 underline-offset-4 hover:text-brand-600">{{.}}</a></li>{{end}}
+      </ul>
+    </div>
+
+    {{with .Next}}
+    <!-- The soonest event still on sale, drawn as a ticket. -->
+    <a href="/event/{{.ID}}" class="group relative block min-w-0 overflow-hidden rounded-3xl bg-brand-600 text-white transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500 motion-reduce:transition-none lg:rotate-2">
+      <div class="p-8 pb-10">
+        <p class="text-sm font-medium">Next up · {{.Category}}</p>
+        <h2 class="mt-3 text-3xl font-bold text-balance">{{.Name}}</h2>
+        <dl class="mt-8 grid grid-cols-2 gap-x-4 gap-y-5">
+          <div>
+            <dt class="text-sm">Date</dt>
+            <dd class="mt-0.5 font-semibold"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></dd>
+          </div>
+          <div>
+            <dt class="text-sm">Starts</dt>
+            <dd class="mt-0.5 font-semibold"><time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time></dd>
+          </div>
+          <div class="col-span-2">
+            <dt class="text-sm">Location</dt>
+            <dd class="mt-0.5 font-semibold">{{.Location}}</dd>
+          </div>
+        </dl>
+      </div>
+      <div class="relative border-t-2 border-dashed border-white/50">
+        <span class="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-brand-50" aria-hidden="true"></span>
+        <span class="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-brand-50" aria-hidden="true"></span>
+        <div class="flex items-center justify-between gap-4 p-8 pt-7">
+          <span class="text-2xl font-bold">{{.PriceLabel}}</span>
+          <span class="font-semibold underline-offset-4 group-hover:underline">View event →</span>
+        </div>
+      </div>
+    </a>
+    {{end}}
+  </header>
+
+  {{if .Events}}
+  <section class="mx-auto w-full max-w-6xl px-4 py-12">
+    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      <h2 class="text-2xl font-bold text-ink">Coming up</h2>
+      <a href="/events" class="font-semibold text-brand-600 hover:text-brand-700">See all events →</a>
+    </div>
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {{range .Events}}{{template "event_card" .}}{{end}}
+    </div>
+  </section>
+  {{end}}
+
+  <section class="mt-8 border-y border-hairline bg-white">
+    <div class="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 md:grid-cols-2 md:gap-16">
+      <div>
+        <h2 class="text-2xl font-bold text-ink">Going to an event</h2>
+        <ol class="mt-6 list-decimal space-y-4 pl-5 text-ink-soft marker:font-bold marker:text-brand-600">
+          <li class="pl-2"><strong class="font-semibold text-ink">Find it.</strong> Search by name or place, or filter by category.</li>
+          <li class="pl-2"><strong class="font-semibold text-ink">Book it.</strong> Take up to 10 tickets at a time. A seat you book is yours and can't be sold twice.</li>
+          <li class="pl-2"><strong class="font-semibold text-ink">Change of plans?</strong> Cancel from My Tickets any time before the event starts.</li>
+        </ol>
+        <a href="/events" class="mt-8 inline-block rounded-lg border border-hairline px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Browse events</a>
+      </div>
+      <div>
+        <h2 class="text-2xl font-bold text-ink">Hosting an event</h2>
+        <ol class="mt-6 list-decimal space-y-4 pl-5 text-ink-soft marker:font-bold marker:text-brand-600">
+          <li class="pl-2"><strong class="font-semibold text-ink">Publish it.</strong> Add the date, place, price and number of tickets. It goes live right away.</li>
+          <li class="pl-2"><strong class="font-semibold text-ink">Watch it fill.</strong> My Events shows how many tickets each event has sold.</li>
+          <li class="pl-2"><strong class="font-semibold text-ink">Need more room?</strong> Edit the details or raise the capacity whenever you like.</li>
+        </ol>
+        <a href="/event/new" class="mt-8 inline-block rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Create an event</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+{{template "footer" .}}
+{{end}}

@@ -6,12 +6,14 @@
       <span class="text-xl font-bold text-brand-500">theTicketing</span>
     </a>
 
-    {{if .User}}
     <div class="order-last flex w-full gap-6 text-sm font-medium text-ink-soft md:order-none md:w-auto">
-      <a href="/" class="pb-1 {{if eq .Active "browse"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "browse"}} aria-current="page"{{end}}>Browse</a>
+      <a href="/events" class="pb-1 {{if eq .Active "browse"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "browse"}} aria-current="page"{{end}}>Browse</a>
+      {{if .User}}
       <a href="/my/tickets" class="pb-1 {{if eq .Active "tickets"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "tickets"}} aria-current="page"{{end}}>My Tickets</a>
       <a href="/my/events" class="pb-1 {{if eq .Active "events"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "events"}} aria-current="page"{{end}}>My Events</a>
+      {{end}}
     </div>
+    {{if .User}}
     <div class="flex items-center gap-3">
       <a href="/event/new" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Create event</a>
       <span class="hidden text-sm text-ink-soft sm:inline">{{.User.UserName}}</span>

@@ -3,18 +3,68 @@ package api
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 )
 
-// HomePageHandler renders the full browse-events page. It also serves
-// /dashboard, where login lands.
+// landingCards is how many events the landing page lists under the hero.
+const landingCards = 3
+
+// HomePageHandler renders the landing page: the soonest event still on
+// sale as the hero ticket, and the few after it.
 func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	events, err := a.TheTicket.GetAllEvents(ctx, theticket.EventFilter{Upcoming: true})
+	if err != nil {
+		a.serverError(w, err)
+		return
+	}
+	next, rest := splitLanding(events)
+	data := a.pageData(r, "")
+	data["Next"] = next
+	data["Events"] = buildEventCards(rest)
+	data["Categories"] = EventCategories
+	a.render(w, http.StatusOK, "landing.tmpl", data)
+}
+
+// splitLanding picks the first event with seats left for the hero and up
+// to landingCards of the others. The hero is nil when none has seats.
+func splitLanding(events []*model.Event) (*EventCard, []*model.Event) {
+	var next *EventCard
+	rest := []*model.Event{}
+	for _, e := range events {
+		if next == nil && e.AvailableTickets > 0 {
+			card := buildEventCard(e)
+			next = &card
+		} else if len(rest) < landingCards {
+			rest = append(rest, e)
+		}
+	}
+	return next, rest
+}
+
+// EventsHandler serves /events: the browse page for browsers, and the JSON
+// listing for API clients.
+func (a *Application) EventsHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Add("Vary", "Accept, HX-Request")
+	if wantsHTML(r) {
+		a.BrowsePageHandler(w, r)
+		return
+	}
+	a.GetEvent(w, r)
+}
+
+// BrowsePageHandler renders the full browse-events page. It also serves
+// /dashboard, where login lands.
+func (a *Application) BrowsePageHandler(w http.ResponseWriter, r *http.Request) {
 	data, err := a.browseData(r)
 	if err != nil {
 		a.serverError(w, err)
@@ -27,7 +77,7 @@ func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
 	data["Location"] = r.URL.Query().Get("location")
 	data["Category"] = data["Filter"].(theticket.EventFilter).Category
 	data["Categories"] = EventCategories
-	a.render(w, http.StatusOK, "home.tmpl", data)
+	a.render(w, http.StatusOK, "browse.tmpl", data)
 }
 
 // EventsPartialHandler is the htmx target for the search form and the
@@ -38,7 +88,7 @@ func (a *Application) EventsPartialHandler(w http.ResponseWriter, r *http.Reques
 		a.serverError(w, err)
 		return
 	}
-	if err := a.Templates.RenderPartial(w, http.StatusOK, "home.tmpl", "event_grid", data); err != nil {
+	if err := a.Templates.RenderPartial(w, http.StatusOK, "browse.tmpl", "event_grid", data); err != nil {
 		a.serverError(w, err)
 	}
 }
@@ -101,7 +151,7 @@ func (r *responseRecorder) WriteHeader(status int)      { r.status = status }
 func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
 	if _, ok := a.authenticate(r); ok {
-		http.Redirect(w, r, cmp.Or(next, "/"), http.StatusSeeOther)
+		http.Redirect(w, r, cmp.Or(next, "/events"), http.StatusSeeOther)
 		return
 	}
 	a.render(w, http.StatusOK, "login.tmpl", map[string]any{"Next": next})
@@ -158,7 +208,7 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 
 func (a *Application) SignupPageHandler(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.authenticate(r); ok {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/events", http.StatusSeeOther)
 		return
 	}
 	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{})

@@ -330,7 +330,8 @@ curl -s -b jar $API/me/tickets
 
 | Route | Page |
 |---|---|
-| `GET /` | Browse upcoming events: search, category filter, "Load more" paging |
+| `GET /` | Landing page: search, the next event on sale, upcoming events, how it works |
+| `GET /events` | Browse upcoming events: search, category filter, "Load more" paging. Requests that don't accept `text/html` get the JSON listing instead |
 | `GET /dashboard` 🔒 | Same browse page for logged-in users |
 | `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. `?next=` returns you to the page you came from |
 | `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |

@@ -158,6 +158,22 @@ func TestEndToEnd(t *testing.T) {
 		t.Errorf("events partial missing real price/category:\n%s", page)
 	}
 	do(t, buyer, "GET", "/dashboard", nil, http.StatusOK, nil)
+	do(t, buyer, "GET", "/", nil, http.StatusOK, nil)
+
+	// /events is a page for browsers and JSON for everyone else.
+	for accept, want := range map[string]string{"text/html": "<!doctype html>", "*/*": "["} {
+		req, _ := http.NewRequest("GET", srv.URL+"/events", nil)
+		req.Header.Set("Accept", accept)
+		resp, err := buyer.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if !strings.HasPrefix(strings.TrimSpace(string(body)), want) {
+			t.Errorf("GET /events with Accept %s: got %.60q, want prefix %q", accept, body, want)
+		}
+	}
 
 	newEvent["totalCapacity"] = 8
 	do(t, organizer, "PUT", "/events/"+id, newEvent, http.StatusOK, &event)
