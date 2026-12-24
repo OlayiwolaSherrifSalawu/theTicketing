@@ -2,6 +2,8 @@
 
 [![Go](https://github.com/OlayiwolaSherrifSalawu/theTicketing/actions/workflows/go.yml/badge.svg)](https://github.com/OlayiwolaSherrifSalawu/theTicketing/actions/workflows/go.yml)
 
+**Live demo:** [theticketing-nbrg.onrender.com](https://theticketing-nbrg.onrender.com). It runs on a free plan, so the first visit after a quiet spell can take up to a minute.
+
 An event ticketing platform written in Go. People browse and search events, organizers publish and manage their own events, and attendees book and cancel tickets. Concurrent buyers can never oversell an event.
 
 The backend is a JSON API built on the standard library's `net/http` router and PostgreSQL. Server-rendered pages use Go templates, htmx and Tailwind, with no client-side framework.
