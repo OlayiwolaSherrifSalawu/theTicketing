@@ -13,7 +13,7 @@ import (
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	"github.com/google/uuid"
 )
 
@@ -78,11 +78,11 @@ func TestReportLink(t *testing.T) {
 			"category": {"Shows"}, "date": {time.Now().AddDate(0, 0, 5).Format(time.DateOnly)}}).Code
 	}
 	report := func(user string) int {
-		return call(user, "POST", "/discover/report", url.Values{"url": {link}, "reason": {reportReasons[0]}}).Code
+		return call(user, "POST", "/discover/report", url.Values{"url": {link}, "reason": {discovery.ReportReasons[0]}}).Code
 	}
 	visible := func() bool {
-		p, _ := discover.FindPlace("Asaba")
-		events, err := app.Discover.Store.Search(ctx, discover.Query{Lat: p.Lat, Lng: p.Lng, RadiusKm: 5, Text: id, Limit: 5})
+		p, _ := discovery.FindPlace("Asaba")
+		events, err := app.Discovery.Search(ctx, discovery.Query{Lat: p.Lat, Lng: p.Lng, RadiusKm: 5, Text: id, Limit: 5})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,7 +123,7 @@ func TestReportLink(t *testing.T) {
 	}
 	expect("member opens the review page", call(sharer, "GET", "/admin/links", nil).Code, 404)
 	page := call(boss, "GET", "/admin/links", nil)
-	if body := page.Body.String(); page.Code != 200 || !strings.Contains(body, link) || !strings.Contains(body, "3 reports: "+reportReasons[0]+". Hidden") {
+	if body := page.Body.String(); page.Code != 200 || !strings.Contains(body, link) || !strings.Contains(body, "3 reports: "+discovery.ReportReasons[0]+". Hidden") {
 		t.Errorf("review page = %d", page.Code)
 	}
 

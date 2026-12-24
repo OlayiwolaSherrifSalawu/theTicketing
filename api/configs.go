@@ -18,9 +18,11 @@ import (
 	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
+	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
+	discoverydb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/postgres"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/sites"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketingdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 	"github.com/joho/godotenv"
 	"github.com/lib/pq"
@@ -37,8 +39,7 @@ type Application struct {
 	DB            *sql.DB
 	Accounts      *accountsapp.Service
 	Ticketing     *ticketingapp.Service
-	Discover      *discover.Service
-	Links         *discover.LinkReader
+	Discovery     *discoveryapp.Service
 	Templates     web.TemplateCache
 	SecureCookies bool
 }
@@ -64,9 +65,14 @@ func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
 			Tokens:    tokens,
 			Moderator: accounts.NewModerator(os.Getenv("AdminEmail")),
 		},
-		Ticketing:     &ticketingapp.Service{Events: &ticketingdb.Events{DB: db}, Bookings: &ticketingdb.Bookings{DB: db}},
-		Discover:      &discover.Service{Store: &discover.Store{DB: db}, Fetcher: discover.NewFetcher(), Log: infoLog},
-		Links:         discover.NewLinkReader(),
+		Ticketing: &ticketingapp.Service{Events: &ticketingdb.Events{DB: db}, Bookings: &ticketingdb.Bookings{DB: db}},
+		Discovery: &discoveryapp.Service{
+			Listings: &discoverydb.Listings{DB: db},
+			Links:    &discoverydb.Links{DB: db},
+			Finder:   sites.NewFetcher(),
+			Pages:    sites.NewLinkReader(),
+			Log:      infoLog,
+		},
 		Templates:     templateCache,
 		SecureCookies: os.Getenv("CookieSecure") != "false",
 		InfoLogger:    infoLog,

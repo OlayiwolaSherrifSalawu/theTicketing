@@ -1,18 +1,13 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"net/http"
-	"slices"
-	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 )
 
 // Members report bad shared links; the moderator keeps or removes them.
-
-var reportReasons = []string{"Scam or misleading", "Spam, or not an event", "Wrong date, place or price", "Offensive"}
 
 type reportForm struct {
 	Link    sharedRow
@@ -21,7 +16,7 @@ type reportForm struct {
 }
 
 type moderatedRow struct {
-	discover.ModeratedLink
+	discovery.ModeratedLink
 	Day string
 }
 
@@ -42,26 +37,22 @@ func (a *Application) ReportLinkHandler(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	reason := r.PostFormValue("reason")
-	if !slices.Contains(reportReasons, reason) {
+	err := a.Discovery.Report(r.Context(), userID, form.Link.URL, r.PostFormValue("reason"))
+	if errors.Is(err, discovery.ErrBadReason) {
 		form.Error = "Choose what's wrong with it."
 		if err := a.Templates.RenderPartial(w, http.StatusUnprocessableEntity, "report_link.tmpl", "report_form", form); err != nil {
 			a.serverError(w, err)
 		}
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	a.finishLinkAction(w, r, a.Discover.Store.Report(ctx, userID, form.Link.URL, reason), "/discover?msg=reported")
+	a.finishLinkAction(w, r, err, "/discover?msg=reported")
 }
 
 // reportForm loads the link being reported, answering 404 itself when there
 // is no such link.
 func (a *Application) reportForm(w http.ResponseWriter, r *http.Request, url string) (reportForm, bool) {
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	link, err := a.Discover.Store.Shared(ctx, url)
-	if errors.Is(err, discover.ErrNoLink) {
+	link, err := a.Discovery.SharedLink(r.Context(), url)
+	if errors.Is(err, discovery.ErrNoLink) {
 		a.notFound(w, r)
 		return reportForm{}, false
 	}
@@ -69,7 +60,7 @@ func (a *Application) reportForm(w http.ResponseWriter, r *http.Request, url str
 		a.serverError(w, err)
 		return reportForm{}, false
 	}
-	return reportForm{Link: newSharedRow(link), Reasons: reportReasons}, true
+	return reportForm{Link: newSharedRow(link), Reasons: discovery.ReportReasons}, true
 }
 
 // RequireAdmin hides moderation pages from everyone else.
@@ -84,9 +75,7 @@ func (a *Application) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (a *Application) ReviewLinksHandler(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	links, err := a.Discover.Store.ForReview(ctx)
+	links, err := a.Discovery.ForReview(r.Context())
 	if err != nil {
 		a.serverError(w, err)
 		return
@@ -102,21 +91,17 @@ func (a *Application) ReviewLinksHandler(w http.ResponseWriter, r *http.Request)
 
 func (a *Application) KeepLinkHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, linkBodyLimit)
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	a.finishLinkAction(w, r, a.Discover.Store.Keep(ctx, r.PostFormValue("url")), "/admin/links?msg=kept")
+	a.finishLinkAction(w, r, a.Discovery.Keep(r.Context(), r.PostFormValue("url")), "/admin/links?msg=kept")
 }
 
 func (a *Application) BlockLinkHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, linkBodyLimit)
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	a.finishLinkAction(w, r, a.Discover.Store.Remove(ctx, r.PostFormValue("url")), "/admin/links?msg=blocked")
+	a.finishLinkAction(w, r, a.Discovery.Block(r.Context(), r.PostFormValue("url")), "/admin/links?msg=blocked")
 }
 
 func (a *Application) finishLinkAction(w http.ResponseWriter, r *http.Request, err error, next string) {
 	switch {
-	case errors.Is(err, discover.ErrNoLink):
+	case errors.Is(err, discovery.ErrNoLink):
 		a.notFound(w, r)
 	case err != nil:
 		a.serverError(w, err)
@@ -126,13 +111,7 @@ func (a *Application) finishLinkAction(w http.ResponseWriter, r *http.Request, e
 	}
 }
 
-func newSharedRow(l discover.SharedLink) sharedRow { return sharedRow{l, linkDay(l)} }
+func newSharedRow(l discovery.SharedLink) sharedRow { return sharedRow{l, linkDay(l)} }
 
 // linkDay is the event's date where it takes place.
-func linkDay(l discover.SharedLink) string {
-	zone := time.UTC
-	if p, ok := discover.FindPlace(l.Address); ok {
-		zone = p.City.Zone
-	}
-	return l.StartsAt.In(zone).Format("Mon, 2 Jan 2006")
-}
+func linkDay(l discovery.SharedLink) string { return l.LocalStart().Format("Mon, 2 Jan 2006") }

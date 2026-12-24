@@ -1,4 +1,4 @@
-package discover
+package sites
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 )
 
 const (
@@ -23,6 +25,8 @@ type Fetcher struct {
 	Luma       string
 }
 
+var _ discovery.Finder = (*Fetcher)(nil)
+
 func NewFetcher() *Fetcher {
 	return &Fetcher{
 		Client:     &http.Client{Timeout: 10 * time.Second},
@@ -38,7 +42,7 @@ type listing struct {
 	free        *bool
 }
 
-func (f *Fetcher) listings(c *City) []listing {
+func (f *Fetcher) listings(c *discovery.City) []listing {
 	yes, no := true, false
 	var out []listing
 	if c.Luma != "" {
@@ -60,8 +64,8 @@ func (f *Fetcher) listings(c *City) []listing {
 // City returns the events found for a city. When a source refuses or fails,
 // its remaining pages are left alone and the others still count, so events
 // can be returned together with an error. No events means nothing was read.
-func (f *Fetcher) City(ctx context.Context, c *City) ([]Event, error) {
-	byURL := map[string]*Event{}
+func (f *Fetcher) City(ctx context.Context, c *discovery.City) ([]discovery.Event, error) {
+	byURL := map[string]*discovery.Event{}
 	order := []string{}
 	var errs []error
 	failed := map[string]bool{}
@@ -78,7 +82,7 @@ func (f *Fetcher) City(ctx context.Context, c *City) ([]Event, error) {
 			}
 		}
 		last = l.source
-		page, err := f.get(ctx, l.url)
+		page, err := get(ctx, f.Client, l.url)
 		if err != nil {
 			failed[l.source] = true
 			errs = append(errs, err)
@@ -88,7 +92,7 @@ func (f *Fetcher) City(ctx context.Context, c *City) ([]Event, error) {
 		for _, e := range parse(page, l.source, c) {
 			known, ok := byURL[e.URL]
 			if !ok {
-				e.Category = guessCategory(e.Title)
+				e.Category = discovery.GuessCategory(e.Title)
 				byURL[e.URL] = &e
 				order = append(order, e.URL)
 				known = &e
@@ -101,21 +105,22 @@ func (f *Fetcher) City(ctx context.Context, c *City) ([]Event, error) {
 	if read == 0 {
 		return nil, fmt.Errorf("no listings for %s: %w", c.Name, errors.Join(errs...))
 	}
-	events := make([]Event, 0, len(order))
+	events := make([]discovery.Event, 0, len(order))
 	for _, u := range order {
 		events = append(events, *byURL[u])
 	}
 	return events, errors.Join(errs...)
 }
 
-func (f *Fetcher) get(ctx context.Context, url string) ([]byte, error) {
+// get reads one page.
+func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", "text/html")
-	resp, err := f.Client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}

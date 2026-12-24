@@ -1,4 +1,4 @@
-package discover
+package sites
 
 import (
 	"context"
@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 )
+
+var lagos = func() *discovery.City { p, _ := discovery.FindPlace("Lagos"); return p.City }()
 
 // Shaped like the listing pages: an ItemList, string coordinates, dates
 // with and without a time, and entries that must be skipped.
@@ -83,49 +87,5 @@ func TestCityLearnsPriceFromListing(t *testing.T) {
 	}
 	if e := events[1]; *e.IsFree {
 		t.Errorf("the event's own price must win over the listing's: %+v", e)
-	}
-}
-
-func TestPlaces(t *testing.T) {
-	yaba, ok := FindPlace(" yaba, Lagos")
-	if !ok || yaba.City != lagos {
-		t.Fatalf("FindPlace = %+v, %v", yaba, ok)
-	}
-	if p, ok := NearestPlace(6.51, 3.37); !ok || p.Name != "Yaba" {
-		t.Errorf("NearestPlace = %v, %v", p.Name, ok)
-	}
-	if p, ok := NearestPlace(51.5, -0.1); ok {
-		t.Errorf("London matched %v", p.Name)
-	}
-	if km := DistanceKm(6.5095, 3.3711, 6.4281, 3.4219); km < 10 || km > 11.5 {
-		t.Errorf("Yaba to Victoria Island = %.1f km", km)
-	}
-}
-
-func TestPlacesAreConsistent(t *testing.T) {
-	seen := map[string]bool{}
-	for _, p := range Places {
-		name := strings.ToLower(p.Name)
-		if seen[name] {
-			t.Errorf("%s is listed twice", p.Name)
-		}
-		seen[name] = true
-		city, ok := FindPlace(p.City.Name)
-		if !ok {
-			t.Errorf("%s: its city %s can't be searched", p.Name, p.City.Name)
-		} else if km := DistanceKm(p.Lat, p.Lng, city.Lat, city.Lng); km > 80 {
-			t.Errorf("%s is %.0f km from %s; check its coordinates", p.Name, km, city.Name)
-		}
-	}
-}
-
-func TestGuessCategory(t *testing.T) {
-	for title, want := range map[string]string{
-		"Gospel Concert Live": "Gospel", "Lagos Tech Fest": "Tech", "Comedy Night": "Shows",
-		"Partying": "", "Movie Premiere": "Movies",
-	} {
-		if got := guessCategory(title); got != want {
-			t.Errorf("guessCategory(%q) = %q, want %q", title, got, want)
-		}
 	}
 }

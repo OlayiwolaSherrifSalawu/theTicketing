@@ -1,4 +1,4 @@
-package discover
+package domain
 
 import (
 	"regexp"
@@ -27,7 +27,8 @@ func words(alts ...string) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)\b(` + strings.Join(alts, "|") + `)\b`)
 }
 
-func guessCategory(title string) string {
+// GuessCategory files an event by its title; empty means it can't tell.
+func GuessCategory(title string) string {
 	for _, t := range titleWords {
 		if t.words.MatchString(title) {
 			return t.category

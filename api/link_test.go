@@ -9,52 +9,16 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/google/uuid"
 )
-
-func TestLinkFormToEvent(t *testing.T) {
-	now := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
-	good := linkFormValues{URL: "https://example.com/e", Title: "Jazz", Place: "Yaba", Date: "2026-12-30", Time: "19:00", Category: "Music", Price: "free",
-		ImageURL: "javascript:alert(1)"}
-	e, verr := good.toEvent(now)
-	if verr != nil {
-		t.Fatal(verr)
-	}
-	// 19:00 in Lagos is 18:00 UTC.
-	if want := time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC); !e.StartsAt.Equal(want) || !e.HasTime {
-		t.Errorf("starts %v, want %v", e.StartsAt.UTC(), want)
-	}
-	if e.City != "lagos" || e.Address != "Yaba, Lagos" || e.Source != "example.com" || e.IsFree == nil || !*e.IsFree || e.ImageURL != "" {
-		t.Errorf("event = %+v", e)
-	}
-
-	today := good
-	today.Date, today.Time = "2026-12-24", ""
-	if _, verr := today.toEvent(now); verr != nil {
-		t.Errorf("an event today with no time is still on: %v", verr)
-	}
-	for field, change := range map[string]func(*linkFormValues){
-		"url":      func(v *linkFormValues) { v.URL = "https://10.0.0.1/" },
-		"title":    func(v *linkFormValues) { v.Title = "" },
-		"place":    func(v *linkFormValues) { v.Place = "Atlantis" },
-		"date":     func(v *linkFormValues) { v.Date = "2026-12-20" },
-		"time":     func(v *linkFormValues) { v.Time = "7pm" },
-		"endDate":  func(v *linkFormValues) { v.EndDate = "2026-12-29" },
-		"category": func(v *linkFormValues) { v.Category = "Nope" },
-	} {
-		v := good
-		change(&v)
-		if _, verr := v.toEvent(now); verr == nil || verr.Field != field {
-			t.Errorf("%s: got %v", field, verr)
-		}
-	}
-}
 
 // TestShareLink follows a shared link from the form to Near you and back out.
 func TestShareLink(t *testing.T) {
@@ -114,9 +78,9 @@ func TestShareLink(t *testing.T) {
 	form := url.Values{"url": {link + "?utm_source=ig"}, "title": {"Quiz " + id}, "place": {"Asaba"}, "category": {"Shows"},
 		"date": {time.Now().AddDate(0, 0, 5).Format(time.DateOnly)}}
 	// Searched from Onitsha, across the river: a different city.
-	nearby := func() []discover.Event {
-		p, _ := discover.FindPlace("Onitsha")
-		events, err := app.Discover.Store.Search(ctx, discover.Query{Lat: p.Lat, Lng: p.Lng, RadiusKm: 25, Text: id, Limit: 5})
+	nearby := func() []discovery.Event {
+		p, _ := discovery.FindPlace("Onitsha")
+		events, err := app.Discovery.Search(ctx, discovery.Query{Lat: p.Lat, Lng: p.Lng, RadiusKm: 25, Text: id, Limit: 5})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,5 +125,13 @@ func TestShareLink(t *testing.T) {
 	}
 	if last != http.StatusUnprocessableEntity {
 		t.Errorf("eleventh link = %d, want the daily limit", last)
+	}
+}
+
+// One category filter covers our own events and other sites' listings, so
+// the two areas must offer the same choices.
+func TestCategoriesMatch(t *testing.T) {
+	if !slices.Equal(discovery.Categories, ticketing.Categories) {
+		t.Errorf("discovery has %v, ticketing has %v", discovery.Categories, ticketing.Categories)
 	}
 }

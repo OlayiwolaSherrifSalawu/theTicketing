@@ -129,11 +129,12 @@ flowchart LR
         H --> T["Templates: web"]
         H --> A["Accounts: internal/accounts"]
         H --> K["Ticketing: internal/ticketing"]
-        H --> N["Discovery: pkg/discover"]
+        H --> N["Discovery: internal/discovery"]
     end
     A --> DB
     K --> DB
     N --> DB[("PostgreSQL")]
+    N --> Sites["Luma, Eventbrite, shared links"]
     Seed["cmd/seed"] --> F["Fetcher: api/injestion.go"] --> D["pkg/data SaveData"] --> DB
 ```
 
@@ -410,14 +411,15 @@ internal/accounts/    sign-up, login and the moderator, in three layers:
   app/                what people can do: sign up, log in, stay logged in
   postgres/           stores accounts in PostgreSQL
 internal/ticketing/   events, seats, bookings and private invites, in the same three layers
+internal/discovery/   events on other sites, places, shared links and reports, in the same layers, plus:
+  sites/              the only code that contacts other websites
 pkg/model/            the artist dataset that cmd/seed imports
-pkg/discover/         finds events on other sites: fetching, parsing, places, search, shared links
 pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
 ```
 
-The code is moving to domain-driven design one area at a time. Accounts and ticketing are done; discovery and the web layer come next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
+The code is moving to domain-driven design one area at a time. Accounts, ticketing and discovery are done; the web layer comes next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
 
 ## Roadmap
 

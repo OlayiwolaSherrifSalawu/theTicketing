@@ -1,7 +1,8 @@
-package discover
+package domain
 
 import (
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -197,4 +198,27 @@ func DistanceKm(lat1, lng1, lat2, lng2 float64) float64 {
 	a := math.Pow(math.Sin((lat2-lat1)*rad/2), 2) +
 		math.Cos(lat1*rad)*math.Cos(lat2*rad)*math.Pow(math.Sin((lng2-lng1)*rad/2), 2)
 	return 2 * 6371 * math.Asin(math.Min(1, math.Sqrt(a)))
+}
+
+// PlaceIn finds a known place named in an address, trying the parts in
+// order. Within one part an area beats its city: "Yaba, Lagos" is Yaba.
+func PlaceIn(parts ...string) (Place, bool) {
+	for _, part := range parts {
+		var city *Place
+		for i, p := range Places {
+			if !words(regexp.QuoteMeta(p.Name)).MatchString(part) {
+				continue
+			}
+			if p.Name != p.City.Name {
+				return p, true
+			}
+			if city == nil {
+				city = &Places[i]
+			}
+		}
+		if city != nil {
+			return *city, true
+		}
+	}
+	return Place{}, false
 }

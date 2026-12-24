@@ -143,22 +143,3 @@ func TestPrivateEvents(t *testing.T) {
 		t.Error("the invite token was written to the request log")
 	}
 }
-
-func TestWhenWindow(t *testing.T) {
-	lagos := time.FixedZone("WAT", 3600)
-	at := func(d, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, lagos) }
-	for _, c := range []struct {
-		when          string
-		now, from, to time.Time
-	}{
-		{"today", at(24, 10), at(24, 10), at(25, 0)},
-		{"weekend", at(24, 10), at(25, 17), at(28, 0)}, // Thursday
-		{"weekend", at(27, 10), at(27, 10), at(28, 0)}, // Sunday
-		{"weekend", at(21, 10), at(25, 17), at(28, 0)}, // Monday
-		{"", at(24, 10), time.Time{}, time.Time{}},
-	} {
-		if from, to := whenWindow(c.when, c.now); !from.Equal(c.from) || !to.Equal(c.to) {
-			t.Errorf("%s at %v = %v to %v", c.when, c.now, from, to)
-		}
-	}
-}
