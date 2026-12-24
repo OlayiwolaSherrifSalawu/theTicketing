@@ -24,6 +24,7 @@ type Event struct {
 	ImageURL, Category    string
 	IsFree                *bool // nil when unknown
 	DistanceKm            float64
+	Shared                bool // added by a member rather than found by us
 }
 
 var ldScript = regexp.MustCompile(`(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>`)
@@ -32,6 +33,16 @@ var ldScript = regexp.MustCompile(`(?is)<script[^>]*application/ld\+json[^>]*>(.
 // name, link, date or coordinates, or in another country, are skipped.
 func parse(page []byte, source string, c *City) []Event {
 	var events []Event
+	eachEvent(page, func(v map[string]any) {
+		if e, ok := toEvent(v, source, c); ok {
+			events = append(events, e)
+		}
+	})
+	return events
+}
+
+// eachEvent calls fn with every named schema.org event on a page.
+func eachEvent(page []byte, fn func(map[string]any)) {
 	var walk func(v any)
 	walk = func(v any) {
 		switch v := v.(type) {
@@ -41,9 +52,7 @@ func parse(page []byte, source string, c *City) []Event {
 			}
 		case map[string]any:
 			if strings.HasSuffix(str(v["@type"]), "Event") && str(v["name"]) != "" {
-				if e, ok := toEvent(v, source, c); ok {
-					events = append(events, e)
-				}
+				fn(v)
 				return
 			}
 			for _, item := range v {
@@ -57,7 +66,6 @@ func parse(page []byte, source string, c *City) []Event {
 			walk(doc)
 		}
 	}
-	return events
 }
 
 func toEvent(v map[string]any, source string, c *City) (Event, bool) {

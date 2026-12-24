@@ -29,6 +29,8 @@ var flashMessages = map[string]string{
 	"updated": "Changes saved.",
 	"deleted": "Event deleted.",
 	"invite":  "New invite link created. The old one no longer works.",
+	"shared":  "Thanks! Your link is now on Near you.",
+	"removed": "Link removed.",
 	"booked":  "You're booked! Your tickets are below.",
 }
 

@@ -33,6 +33,7 @@ type Application struct {
 	DB            *sql.DB
 	TheTicket     *theticket.TheTicketModel
 	Discover      *discover.Service
+	Links         *discover.LinkReader
 	Templates     web.TemplateCache
 	JWTSecret     []byte
 	SecureCookies bool
@@ -59,6 +60,7 @@ func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
 		DB:            db,
 		TheTicket:     &theticket.TheTicketModel{DB: db},
 		Discover:      &discover.Service{Store: &discover.Store{DB: db}, Fetcher: discover.NewFetcher(), Log: infoLog},
+		Links:         discover.NewLinkReader(),
 		Templates:     templateCache,
 		JWTSecret:     []byte(jwtSecret),
 		SecureCookies: os.Getenv("CookieSecure") != "false",

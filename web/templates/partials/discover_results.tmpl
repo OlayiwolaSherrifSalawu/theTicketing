@@ -2,7 +2,7 @@
 {{if not .Known}}
 <div class="mt-8 rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
   <p class="font-semibold text-ink">We don't cover {{.Search.Place}} yet.</p>
-  <p class="mt-1 text-sm text-ink-soft">Try an area in Lagos or Abuja, or Ibadan, Port Harcourt, Enugu, Accra or Nairobi.</p>
+  <p class="mt-1 text-sm text-ink-soft">Try the nearest big town. The Where box suggests places as you type.</p>
 </div>
 {{else}}
 {{if .Own}}
@@ -16,6 +16,7 @@
   <h2 class="mb-4 text-xl font-bold text-ink">Around {{.Search.Place}}</h2>
   {{if .Found}}
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{{range .Found}}{{template "found_card" .}}{{end}}</div>
+  {{if .Status.Loading}}<p hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="mt-6 text-sm text-ink-soft">Looking for more events around {{.Search.Place}}…</p>{{end}}
   {{else if .Status.Loading}}
   <div hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
     <p class="font-semibold text-ink">Looking for events around {{.Search.Place}}…</p>
@@ -37,6 +38,7 @@
 <p class="mt-8 text-sm text-ink-soft">Not here? Look on
   <a href="{{.XURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">X ↗</a> or
   <a href="{{.InstagramURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">Instagram ↗</a>.
+  Found one? <a href="/discover/add" class="font-semibold text-brand-600 hover:text-brand-700">Add its link</a> so others can see it.
 </p>
 {{end}}
 {{end}}
@@ -59,9 +61,9 @@
       {{else}}{{.DayLabel}}{{end}}
     </p>
     <p class="mt-0.5 mb-4 text-sm text-ink-soft">{{or .Venue .Address}}</p>
-    <div class="mt-auto flex items-center justify-between border-t border-hairline pt-4">
-      <span class="text-sm text-ink-soft">On {{.Source}} ↗</span>
-      <span class="text-base font-bold text-ink">{{.PriceLabel}}</span>
+    <div class="mt-auto flex items-center justify-between gap-3 border-t border-hairline pt-4">
+      <span class="min-w-0 text-sm break-words text-ink-soft">On {{.Source}} ↗{{if .Shared}}<span class="block text-xs">Shared by a member</span>{{end}}</span>
+      <span class="shrink-0 text-base font-bold text-ink">{{.PriceLabel}}</span>
     </div>
   </div>
 </a>

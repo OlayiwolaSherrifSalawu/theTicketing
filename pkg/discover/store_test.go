@@ -14,6 +14,7 @@ import (
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
+	"github.com/google/uuid"
 )
 
 // TestRefreshAndSearch runs a fetch against a fake site, under a city key of
@@ -111,5 +112,36 @@ func TestRefreshAndSearch(t *testing.T) {
 	wide.To, wide.Text = time.Time{}, "FA"
 	if got := names(wide); got != "far" {
 		t.Errorf("text search = %q", got)
+	}
+
+	// A link a member shared outlives a refresh that doesn't list it, and
+	// doesn't count as having fetched the city.
+	uid := uuid.NewString()
+	if _, err := db.Exec("INSERT INTO users (id, username, email_address, password) VALUES ($1, $2, $3, '!')", uid, "s-"+uid[:8], uid+"@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = $1", uid) })
+	shared := discover.Event{URL: "https://test-city.test/shared", Source: "test-city.test", City: "test-city", Title: "shared",
+		Lat: 6.51, Lng: 3.37, StartsAt: time.Now().Add(time.Hour), EndsAt: time.Now().AddDate(0, 0, 9), Category: "Tech"}
+	if err := svc.Store.Share(ctx, uid, shared); err != nil {
+		t.Fatal(err)
+	}
+	db.Exec("UPDATE discovered_events SET seen_at = now() - interval '5 days' WHERE city = 'test-city'")
+	db.Exec("UPDATE discovery_runs SET started_at = now() - interval '2 days' WHERE city = 'test-city'")
+	if _, err := svc.Refresh(ctx, city); err != nil {
+		t.Fatal(err)
+	}
+	for finished := false; !finished; time.Sleep(20 * time.Millisecond) {
+		if err := db.QueryRow("SELECT finished_at IS NOT NULL FROM discovery_runs WHERE city = 'test-city'").Scan(&finished); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := names(yaba); got != "shared,near" {
+		t.Errorf("after a refresh = %q", got)
+	}
+	db.Exec("DELETE FROM discovered_events WHERE city = 'test-city' AND submitted_by IS NULL")
+	db.Exec("DELETE FROM discovery_runs WHERE city = 'test-city'")
+	if st, err := svc.Refresh(ctx, city); err != nil || !st.Loading {
+		t.Errorf("a shared link alone = %+v, %v; want still loading", st, err)
 	}
 }

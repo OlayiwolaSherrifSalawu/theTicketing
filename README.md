@@ -19,7 +19,8 @@ The backend is a JSON API built on the standard library's `net/http` router and 
   - Only the organizer can edit or delete an event.
 - **Private events:** hidden from every listing. Only the organizer, people with the invite link and ticket holders can open or book one. The link can be replaced at any time.
 - **Livestreams:** an event can carry a link to its stream.
-- **Near you:** finds events around a place or the visitor's location, filtered by category, price, date and distance. It combines events published here with listings from Eventbrite and Luma, which link back to the original.
+- **Near you:** finds events around a place or the visitor's location, filtered by category, price, date and distance. It combines events published here with listings from Eventbrite and Luma, which link back to the original. It covers 40 cities in Nigeria, Ghana, Kenya, Uganda, Tanzania, Rwanda and South Africa.
+- **Event links:** members can paste a link to an event we missed. The page's own event data fills in the form, and the listing shows on Near you, marked as shared by a member.
 - **Ticket booking:**
   - Book 1–10 seats per order.
   - View your bookings.
@@ -150,6 +151,7 @@ flowchart LR
 - **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
 
 - **Discovery never makes a visitor wait on another site.** Listings are read in the background, at most every 12 hours per city, and searches run against the database. The fetcher reads only the schema.org data in public listing pages, sends four spaced-out requests per city, and stops asking a source the first time it refuses. X and Instagram disallow automated access, so the page links to a search there instead.
+- **Shared links can't be aimed at private systems.** A pasted link comes from a stranger, so the server reads only `https` pages on port 443, checks the resolved IP address at the moment of connecting (which also covers redirects and names that point inside), and refuses private and reserved ranges. Each member gets 20 page reads an hour and 10 listings a day, and pages on X, Instagram, Facebook, TikTok and LinkedIn are never read; the member types those details in.
 - **Location stays private.** Coordinates are rounded to about 1 km in the browser, matched against a built-in list of places, and kept out of the logs, as are invite tokens.
 
 ### Data model
@@ -350,6 +352,9 @@ curl -s -b jar $API/me/tickets
 | `GET`/`POST /event/{id}/edit` 🔒 | Edit your event (404 for anyone else) |
 | `POST /event/{id}/delete` 🔒 | Delete your event after a confirmation |
 | `GET /discover` | Events near a place: `place` or `lat`+`lng`, `km`, `q`, `category`, `price`, `when` |
+| `GET`/`POST /discover/add` 🔒 | Add a link to an event on another site, and see the ones you've added |
+| `POST /discover/add/details` 🔒 | htmx fragment: the details form, filled in from the linked page |
+| `POST /discover/add/remove` 🔒 | Remove a link you added |
 | `POST /event/{id}/invite/reset` 🔒 | Replace a private event's invite link |
 | `GET /my/events` 🔒 | Events you organize, with tickets sold |
 | `GET /my/tickets` 🔒 | Your bookings |
@@ -393,7 +398,7 @@ render.yaml           Render Blueprint: web service and Postgres
 api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
 pkg/model/            domain types (User, Event, Ticket, Artist)
 pkg/model/theticket/  PostgreSQL store: queries, transactions, sentinel errors
-pkg/discover/         finds events on other sites: fetching, parsing, places, search
+pkg/discover/         finds events on other sites: fetching, parsing, places, search, shared links
 pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
