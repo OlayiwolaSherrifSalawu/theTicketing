@@ -1,38 +1,25 @@
-// Package discover finds upcoming events on other sites. It reads only the
-// schema.org data those sites publish in their listing pages for machines,
-// keeps the facts (name, date, place), and links back to the original.
-package discover
+// Package sites reads events from other websites. It takes only the schema.org
+// data and link previews those sites publish for machines, keeps the facts
+// (name, date, place), and links back to the original.
+package sites
 
 import (
 	"encoding/json"
-	"html"
 	"math"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
-)
 
-// Event is one listing found on another site.
-type Event struct {
-	URL, Source, City     string
-	Title, Venue, Address string
-	Lat, Lng              float64
-	StartsAt, EndsAt      time.Time
-	HasTime               bool // false when the source gave only a date
-	ImageURL, Category    string
-	IsFree                *bool // nil when unknown
-	DistanceKm            float64
-	Shared                bool // added by a member rather than found by us
-}
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
+)
 
 var ldScript = regexp.MustCompile(`(?is)<script[^>]*application/ld\+json[^>]*>(.*?)</script>`)
 
 // parse extracts the in-person events of a listing page. Entries missing a
 // name, link, date or coordinates, or in another country, are skipped.
-func parse(page []byte, source string, c *City) []Event {
-	var events []Event
+func parse(page []byte, source string, c *discovery.City) []discovery.Event {
+	var events []discovery.Event
 	eachEvent(page, func(v map[string]any) {
 		if e, ok := toEvent(v, source, c); ok {
 			events = append(events, e)
@@ -68,21 +55,21 @@ func eachEvent(page []byte, fn func(map[string]any)) {
 	}
 }
 
-func toEvent(v map[string]any, source string, c *City) (Event, bool) {
+func toEvent(v map[string]any, source string, c *discovery.City) (discovery.Event, bool) {
 	loc := object(v["location"])
 	addr, geo := object(loc["address"]), object(loc["geo"])
 	if !strings.EqualFold(str(addr["addressCountry"]), c.Country) {
-		return Event{}, false
+		return discovery.Event{}, false
 	}
 	if s := str(v["eventStatus"]); strings.HasSuffix(s, "Cancelled") || strings.HasSuffix(s, "Postponed") {
-		return Event{}, false
+		return discovery.Event{}, false
 	}
 	lat, ok1 := number(geo["latitude"])
 	lng, ok2 := number(geo["longitude"])
 	start, hasTime, ok3 := parseDate(str(v["startDate"]), c.Zone)
-	link := webURL(str(v["url"]))
+	link := discovery.WebURL(str(v["url"]))
 	if !ok1 || !ok2 || !ok3 || link == "" || math.Abs(lat) > 90 || math.Abs(lng) > 180 {
-		return Event{}, false
+		return discovery.Event{}, false
 	}
 	end, endHasTime, ok := parseDate(str(v["endDate"]), c.Zone)
 	switch {
@@ -97,14 +84,14 @@ func toEvent(v map[string]any, source string, c *City) (Event, bool) {
 		end = start
 	}
 
-	e := Event{
+	e := discovery.Event{
 		URL: link, Source: source, City: c.Key,
-		Title: clean(str(v["name"]), 255), Venue: clean(str(loc["name"]), 255),
-		Address:  clean(joinDistinct(str(addr["streetAddress"]), str(addr["addressLocality"])), 255),
+		Title: discovery.CleanText(str(v["name"]), 255), Venue: discovery.CleanText(str(loc["name"]), 255),
+		Address:  discovery.CleanText(joinDistinct(str(addr["streetAddress"]), str(addr["addressLocality"])), 255),
 		Lat:      lat,
 		Lng:      lng,
 		StartsAt: start, EndsAt: end, HasTime: hasTime,
-		ImageURL: webURL(first(v["image"])),
+		ImageURL: discovery.WebURL(first(v["image"])),
 		IsFree:   offersFree(v["offers"]),
 	}
 	return e, e.Title != ""
@@ -170,25 +157,6 @@ func number(v any) (float64, bool) {
 		return f, err == nil && !math.IsNaN(f)
 	}
 	return 0, false
-}
-
-// webURL returns s if it is an absolute https link, else "".
-func webURL(s string) string {
-	u, err := url.Parse(s)
-	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return ""
-	}
-	return s
-}
-
-// clean decodes entities, collapses whitespace and limits length.
-func clean(s string, limit int) string {
-	s = strings.Join(strings.Fields(strings.ToValidUTF8(html.UnescapeString(s), "")), " ")
-	s = strings.ReplaceAll(s, "\x00", "")
-	if r := []rune(s); len(r) > limit {
-		s = string(r[:limit-1]) + "…"
-	}
-	return s
 }
 
 func joinDistinct(a, b string) string {

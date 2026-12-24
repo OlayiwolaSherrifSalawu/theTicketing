@@ -1,9 +1,6 @@
 package api
 
-import (
-	"net/url"
-	"time"
-)
+import "time"
 
 // eventInput is the JSON body for creating or updating an event. JSON
 // names match eventJSON so clients send the same shape they receive, and the
@@ -21,9 +18,4 @@ type eventInput struct {
 	ImageURL         string    `json:"imageUrl"`
 	Visibility       string    `json:"visibility"`
 	StreamURL        string    `json:"streamUrl"`
-}
-
-func isWebURL(s string) bool {
-	u, err := url.Parse(s)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

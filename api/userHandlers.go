@@ -9,10 +9,7 @@ import (
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 )
 
-const (
-	authBodyLimit = 4 << 10
-	dbTimeout     = 3 * time.Second
-)
+const authBodyLimit = 4 << 10
 
 type dto struct {
 	UserName     string `json:"userName"`

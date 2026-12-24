@@ -1,4 +1,4 @@
-package discover_test
+package postgres_test
 
 import (
 	"context"
@@ -13,7 +13,10 @@ import (
 	"time"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/postgres"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/sites"
 	"github.com/google/uuid"
 )
 
@@ -29,7 +32,7 @@ func TestRefreshAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	api.MigrationsSource = "file://../../database"
+	api.MigrationsSource = "file://../../../database"
 	if err := api.RunDBMigration(db); err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +57,9 @@ func TestRefreshAndSearch(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	city := &discover.City{Key: "test-city", Name: "Test", Country: "NG", Eventbrite: "x", Zone: time.UTC}
-	svc := &discover.Service{Store: &discover.Store{DB: db}, Log: log.New(io.Discard, "", 0),
-		Fetcher: &discover.Fetcher{Client: srv.Client(), Eventbrite: srv.URL}}
+	city := &discovery.City{Key: "test-city", Name: "Test", Country: "NG", Eventbrite: "x", Zone: time.UTC}
+	svc := &app.Service{Listings: &postgres.Listings{DB: db}, Links: &postgres.Links{DB: db}, Log: log.New(io.Discard, "", 0),
+		Finder: &sites.Fetcher{Client: srv.Client(), Eventbrite: srv.URL}}
 	ctx := context.Background()
 	if st, err := svc.Refresh(ctx, city); err != nil || !st.Loading {
 		t.Fatalf("first refresh = %+v, %v; want loading", st, err)
@@ -79,9 +82,9 @@ func TestRefreshAndSearch(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	yaba := discover.Query{Lat: 6.5095, Lng: 3.3711, RadiusKm: 10, City: "test-city", Limit: 10}
-	names := func(q discover.Query) string {
-		events, err := svc.Store.Search(ctx, q)
+	yaba := discovery.Query{Lat: 6.5095, Lng: 3.3711, RadiusKm: 10, City: "test-city", Limit: 10}
+	names := func(q discovery.Query) string {
+		events, err := svc.Search(ctx, q)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,9 +124,9 @@ func TestRefreshAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = $1", uid) })
-	shared := discover.Event{URL: "https://test-city.test/shared", Source: "test-city.test", City: "test-city", Title: "shared",
+	shared := discovery.Event{URL: "https://test-city.test/shared", Source: "test-city.test", City: "test-city", Title: "shared",
 		Lat: 6.51, Lng: 3.37, StartsAt: time.Now().Add(time.Hour), EndsAt: time.Now().AddDate(0, 0, 9), Category: "Tech"}
-	if err := svc.Store.Share(ctx, uid, shared); err != nil {
+	if err := svc.Links.Add(ctx, uid, shared); err != nil {
 		t.Fatal(err)
 	}
 	db.Exec("UPDATE discovered_events SET seen_at = now() - interval '5 days' WHERE city = 'test-city'")

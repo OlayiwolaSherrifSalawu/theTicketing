@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"net/http"
@@ -11,8 +10,8 @@ import (
 	"strings"
 	"time"
 
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
 )
 
 const (
@@ -37,7 +36,7 @@ type discoverSearch struct {
 }
 
 type foundCard struct {
-	discover.Event
+	discovery.Event
 	PriceLabel string
 	Distance   string
 	DayLabel   string // for listings with no start time
@@ -54,7 +53,7 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	if km, err := strconv.Atoi(q.Get("km")); err == nil && slices.Contains(radiusChoices, km) {
 		s.Radius = km
 	}
-	if slices.Contains(ticketing.Categories, q.Get("category")) {
+	if slices.Contains(discovery.Categories, q.Get("category")) {
 		s.Category = q.Get("category")
 	}
 
@@ -65,8 +64,8 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	place, known := a.searchPlace(r, &s)
 	data["Search"] = &s
 	data["Known"] = known
-	data["Places"] = discover.Places
-	data["Categories"] = ticketing.Categories
+	data["Places"] = discovery.Places
+	data["Categories"] = discovery.Categories
 	data["Radii"] = radiusChoices
 	if known {
 		if err := a.discoverResults(r, s, place, data); err != nil {
@@ -93,7 +92,7 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 func lastPlace(r *http.Request) string {
 	if c, err := r.Cookie(placeCookie); err == nil {
 		if name, err := url.QueryUnescape(c.Value); err == nil {
-			if p, ok := discover.FindPlace(name); ok {
+			if p, ok := discovery.FindPlace(name); ok {
 				return p.Name
 			}
 		}
@@ -103,11 +102,11 @@ func lastPlace(r *http.Request) string {
 
 // searchPlace decides where to look: shared coordinates, then the place
 // named in s.
-func (a *Application) searchPlace(r *http.Request, s *discoverSearch) (discover.Place, bool) {
+func (a *Application) searchPlace(r *http.Request, s *discoverSearch) (discovery.Place, bool) {
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 	if err1 == nil && err2 == nil && math.Abs(lat) <= 90 && math.Abs(lng) <= 180 {
-		place, ok := discover.NearestPlace(lat, lng)
+		place, ok := discovery.NearestPlace(lat, lng)
 		if !ok {
 			s.Place = "your location"
 			return place, false
@@ -116,29 +115,28 @@ func (a *Application) searchPlace(r *http.Request, s *discoverSearch) (discover.
 		place.Lat, place.Lng = lat, lng
 		return place, true
 	}
-	place, ok := discover.FindPlace(s.Place)
+	place, ok := discovery.FindPlace(s.Place)
 	if ok {
 		s.Place = place.Name
 	}
 	return place, ok
 }
 
-func (a *Application) discoverResults(r *http.Request, s discoverSearch, place discover.Place, data map[string]any) error {
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
+func (a *Application) discoverResults(r *http.Request, s discoverSearch, place discovery.Place, data map[string]any) error {
+	ctx := r.Context()
 
-	from, to := whenWindow(s.When, time.Now().In(place.City.Zone))
+	from, to := discovery.Window(s.When, time.Now().In(place.City.Zone))
 	var free *bool
 	if s.Price == "free" || s.Price == "paid" {
 		isFree := s.Price == "free"
 		free = &isFree
 	}
 
-	status, err := a.Discover.Refresh(ctx, place.City)
+	status, err := a.Discovery.Refresh(ctx, place.City)
 	if err != nil {
 		return err
 	}
-	found, err := a.Discover.Store.Search(ctx, discover.Query{
+	found, err := a.Discovery.Search(ctx, discovery.Query{
 		Lat: place.Lat, Lng: place.Lng, RadiusKm: float64(s.Radius),
 		Text: s.Text, Category: s.Category, Free: free, From: from, To: to, Limit: maxFound,
 	})
@@ -169,31 +167,7 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 	return nil
 }
 
-// whenWindow turns the "when" choice into a time range in the place's own
-// timezone. Zero times mean no limit.
-func whenWindow(when string, now time.Time) (from, to time.Time) {
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	switch when {
-	case "today":
-		return now, midnight.AddDate(0, 0, 1)
-	case "week":
-		return now, midnight.AddDate(0, 0, 7)
-	case "weekend": // Friday evening to the end of Sunday
-		daysToMonday := (8 - int(now.Weekday())) % 7
-		if daysToMonday == 0 {
-			daysToMonday = 7
-		}
-		to = midnight.AddDate(0, 0, daysToMonday)
-		from = to.AddDate(0, 0, -3).Add(17 * time.Hour)
-		if now.After(from) {
-			from = now
-		}
-		return from, to
-	}
-	return time.Time{}, time.Time{}
-}
-
-func newFoundCard(e discover.Event, zone *time.Location) foundCard {
+func newFoundCard(e discovery.Event, zone *time.Location) foundCard {
 	c := foundCard{Event: e, PriceLabel: "See price", DayLabel: e.StartsAt.In(zone).Format("Mon, 2 Jan 2006")}
 	if e.IsFree != nil {
 		c.PriceLabel = "Paid"
