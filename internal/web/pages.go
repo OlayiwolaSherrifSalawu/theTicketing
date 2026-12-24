@@ -16,16 +16,17 @@ import (
 // flashMessages are the only messages ?msg= can show, so the query string
 // can't be used to put arbitrary text on the page.
 var flashMessages = map[string]string{
-	"created":  "Your event is live.",
-	"updated":  "Changes saved.",
-	"deleted":  "Event deleted.",
-	"invite":   "New invite link created. The old one no longer works.",
-	"shared":   "Thanks! Your link is now on Near you.",
-	"removed":  "Link removed.",
-	"reported": "Thanks for the report. We'll look at it.",
-	"kept":     "Link kept, and its reports cleared.",
-	"blocked":  "Link removed. It can't be added again.",
-	"booked":   "You're booked! Your tickets are below.",
+	"created":         "Your event is live.",
+	"updated":         "Changes saved.",
+	"deleted":         "Event deleted.",
+	"invite":          "New invite link created. The old one no longer works.",
+	"shared":          "Thanks! Your link is now on Near you.",
+	"removed":         "Link removed.",
+	"reported":        "Thanks for the report. We'll look at it.",
+	"kept":            "Link kept, and its reports cleared.",
+	"blocked":         "Link removed. It can't be added again.",
+	"account-deleted": "Your account has been deleted.",
+	"booked":          "You're booked! Your tickets are below.",
 }
 
 // pageData is what every full page needs: the logged-in user (or nil),
@@ -44,11 +45,12 @@ func (a *Application) pageData(r *http.Request, active string) map[string]any {
 // currentUser returns the logged-in user, or nil for guests and for
 // tokens whose user no longer exists.
 func (a *Application) currentUser(r *http.Request) *accounts.User {
-	id, ok := extractUserFromContext(r.Context())
+	if user, ok := r.Context().Value(userKey{}).(*accounts.User); ok {
+		return user
+	}
+	id, ok := a.authenticate(r)
 	if !ok {
-		if id, ok = a.authenticate(r); !ok {
-			return nil
-		}
+		return nil
 	}
 	user, err := a.Accounts.User(r.Context(), id)
 	if err != nil {

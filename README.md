@@ -14,7 +14,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
 
 ## Features
 
-- **Accounts:** sign up, log in and log out. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
+- **Accounts:** sign up, log in, log out and delete your account. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
 - **Events:**
   - Anyone can browse events, search by name or location, filter by category and page through results.
   - Logged-in users can publish events.
@@ -140,7 +140,7 @@ flowchart LR
 ```
 
 **Request flow:**
-1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT and puts the user ID in the request context.
+1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT, checks that the account still exists and puts the user in the request context.
 2. The handler decodes the body and calls the **app** layer of the area it needs, such as `Book` in `internal/ticketing/app`.
 3. The app layer checks the area's rules, which live in its **domain** package, and then its **postgres** store. Invalid input returns `422` with the field name. Other failures are named errors such as `ErrNotFound`, `ErrForbidden`, `ErrSoldOut` and `ErrEventStarted`, never raw driver errors.
 4. One function, `storeError`, maps those errors to HTTP statuses, so every endpoint reports errors the same way.
@@ -238,6 +238,7 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 | `POST` | `/login` | | Log in; sets the cookie | `200` `{ "token": "…" }` |
 | `POST` | `/logout` | | Clear the cookie | `204` |
 | `GET` | `/me` | 🔒 | Current user | `200` user |
+| `DELETE` | `/me` | 🔒 | Delete my account and everything in it | `204` |
 | `GET` | `/events` | | List or search events | `200` event[] |
 | `GET` | `/events/{id}` | | One event | `200` event |
 | `POST` | `/events` | 🔒 | Publish an event (caller becomes organizer) | `201` event |
@@ -258,6 +259,8 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 - **Errors:** `409` when the email or username is taken. `field` says which.
 
 `POST /login` takes `emailAddress` and `password` (the email match ignores case). Wrong credentials return `401` with a message that doesn't say which field was wrong.
+
+`DELETE /me` takes `{ "password": "…" }` and answers `401` if it is wrong. It deletes the account, its bookings (seats at upcoming events go back on sale), the events it organizes with their bookings, and its shared links and reports, in one transaction. Every token for the account stops working. The moderator's account returns `409`, because whoever registered that address next would become the moderator.
 
 **User object:** `{ "id", "userName", "emailAddress", "timeStamp" }`. The password hash is never serialized.
 
@@ -352,6 +355,8 @@ curl -s -b jar $API/me/tickets
 | `GET /events` | Browse upcoming events: search, category filter, "Load more" paging. Requests that don't accept `text/html` get the JSON listing instead |
 | `GET /dashboard` 🔒 | Same browse page for logged-in users |
 | `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. `?next=` returns you to the page you came from |
+| `GET /account` 🔒 | Your details, and deleting your account |
+| `POST /account/delete` 🔒 | Delete your account after checking your password, then go to the landing page |
 | `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |
 | `GET /event/{id}` | Event details with a booking panel (guest, buyer, organizer, sold-out and started states) |
 | `GET /event/{id}/total` | htmx fragment: order total for the chosen quantity |
@@ -411,7 +416,7 @@ internal/server/      puts the site together and runs it
 internal/web/         routes, middleware, pages and the JSON API, with no rules or queries
 internal/accounts/    sign-up, login and the moderator, in three layers:
   domain/             the rules, with no web or database code
-  app/                what people can do: sign up, log in, stay logged in
+  app/                what people can do: sign up, log in, stay logged in, delete their account
   postgres/           stores accounts in PostgreSQL
 internal/ticketing/   events, seats, bookings and private invites, in the same three layers
 internal/discovery/   events on other sites, places, shared links and reports, in the same layers, plus:

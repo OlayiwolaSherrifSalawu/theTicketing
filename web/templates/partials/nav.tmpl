@@ -13,7 +13,7 @@
         <div class="flex flex-col text-base font-medium text-ink-soft *:border-l-2 *:py-2.5 *:pl-3">{{template "nav_links" .}}</div>
         <a href="/event/new" class="mt-4 block rounded-lg bg-brand-500 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Create event</a>
         <div class="mt-4 flex items-center justify-between gap-4 border-t border-hairline pt-3 text-sm text-ink-soft">
-          <span class="min-w-0 truncate">Logged in as {{.User.UserName}}</span>
+          <a href="/account" class="min-w-0 truncate py-2 underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500"{{if eq .Active "account"}} aria-current="page"{{end}}>Account: {{.User.UserName}}</a>
           <button hx-post="/logout" class="shrink-0 rounded-lg px-2 py-2 font-medium hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500">Log out</button>
         </div>
       </div>
@@ -21,7 +21,7 @@
     <div class="hidden gap-x-6 text-sm font-medium text-ink-soft *:border-b-2 *:pb-1 lg:flex">{{template "nav_links" .}}</div>
     <div class="hidden items-center gap-3 lg:flex">
       <a href="/event/new" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Create event</a>
-      <span class="max-w-32 truncate text-sm text-ink-soft">{{.User.UserName}}</span>
+      <a href="/account" title="Your account" class="max-w-32 truncate border-b-2 pt-0.5 text-sm font-medium {{if eq .Active "account"}}border-brand-500 text-ink{{else}}border-transparent text-ink-soft hover:text-ink{{end}} focus-visible:outline-2 focus-visible:outline-brand-500"{{if eq .Active "account"}} aria-current="page"{{end}}>{{.User.UserName}}</a>
       <button hx-post="/logout" class="rounded-lg px-2 py-2 text-sm font-medium text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500">Log out</button>
     </div>
     {{else}}

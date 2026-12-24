@@ -11,7 +11,7 @@ import (
 
 func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
-	if _, ok := a.authenticate(r); ok {
+	if a.currentUser(r) != nil {
 		http.Redirect(w, r, cmp.Or(next, "/events"), http.StatusSeeOther)
 		return
 	}
@@ -49,7 +49,7 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) SignupPageHandler(w http.ResponseWriter, r *http.Request) {
-	if _, ok := a.authenticate(r); ok {
+	if a.currentUser(r) != nil {
 		http.Redirect(w, r, "/events", http.StatusSeeOther)
 		return
 	}

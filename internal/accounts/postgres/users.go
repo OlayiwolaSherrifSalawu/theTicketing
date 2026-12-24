@@ -18,7 +18,12 @@ const (
 )
 
 // Users implements accounts.Users.
-type Users struct{ DB *sql.DB }
+type Users struct {
+	DB *sql.DB
+	// BeforeDelete lets another area remove what a member owns there, in the
+	// transaction that deletes the account. May be nil.
+	BeforeDelete func(ctx context.Context, tx *sql.Tx, userID string) error
+}
 
 var _ accounts.Users = (*Users)(nil)
 
@@ -45,6 +50,35 @@ func (s *Users) ByID(ctx context.Context, id string) (*accounts.User, error) {
 
 func (s *Users) ByEmail(ctx context.Context, email string) (*accounts.User, error) {
 	return s.one(ctx, selectUser+"WHERE lower(email_address) = lower($1)", email)
+}
+
+// Delete removes an account. Shared links and reports go with it through
+// their foreign keys (ON DELETE CASCADE).
+func (s *Users) Delete(ctx context.Context, id string) error {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// The lock keeps the member from booking or publishing until this is done.
+	err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE id = $1 FOR UPDATE", id).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return accounts.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if s.BeforeDelete != nil {
+		if err := s.BeforeDelete(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM users WHERE id = $1", id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Users) one(ctx context.Context, query, arg string) (*accounts.User, error) {

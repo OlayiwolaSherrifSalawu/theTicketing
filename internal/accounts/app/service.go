@@ -67,5 +67,23 @@ func (s *Service) User(ctx context.Context, id string) (*accounts.User, error) {
 	return s.Users.ByID(ctx, id)
 }
 
+// Delete closes an account for good, along with everything that belongs to
+// it. It asks for the password again, and returns ErrBadCredentials when it is
+// wrong. The moderator's account stays: whoever signed up with that address
+// next would become the moderator.
+func (s *Service) Delete(ctx context.Context, id, password string) error {
+	u, err := s.Users.ByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+		return accounts.ErrBadCredentials
+	}
+	if s.IsModerator(u) {
+		return accounts.ErrIsModerator
+	}
+	return s.Users.Delete(ctx, id)
+}
+
 // IsModerator reports whether u reviews reported links. A nil user is a guest.
 func (s *Service) IsModerator(u *accounts.User) bool { return s.Moderator.Is(u) }

@@ -36,6 +36,43 @@ func (m memory) ByEmail(_ context.Context, email string) (*accounts.User, error)
 	return nil, accounts.ErrNotFound
 }
 
+func (m memory) Delete(ctx context.Context, id string) error {
+	u, err := m.ByID(ctx, id)
+	if err == nil {
+		delete(m, u.EmailAddress)
+	}
+	return err
+}
+
+func TestDelete(t *testing.T) {
+	users := memory{}
+	s := &Service{Users: users, Moderator: accounts.NewModerator("boss@example.com")}
+	ctx := context.Background()
+	open := func(name string) string {
+		u, err := s.SignUp(ctx, accounts.SignUp{UserName: name, EmailAddress: name + "@example.com", Password: "password1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u.ID
+	}
+	ada, boss := open("ada"), open("boss")
+	for _, tt := range []struct {
+		who, id, password string
+		want              error
+		left              int
+	}{
+		{"wrong password", ada, "password2", accounts.ErrBadCredentials, 2},
+		{"no password", ada, "", accounts.ErrBadCredentials, 2},
+		{"moderator", boss, "password1", accounts.ErrIsModerator, 2},
+		{"member", ada, "password1", nil, 1},
+		{"member again", ada, "password1", accounts.ErrNotFound, 1},
+	} {
+		if err := s.Delete(ctx, tt.id, tt.password); !errors.Is(err, tt.want) || len(users) != tt.left {
+			t.Errorf("%s: %v with %d accounts left, want %v with %d", tt.who, err, len(users), tt.want, tt.left)
+		}
+	}
+}
+
 func TestSignUpAndLogIn(t *testing.T) {
 	tokens, err := NewTokens(strings.Repeat("s", MinSecretLen))
 	if err != nil {
