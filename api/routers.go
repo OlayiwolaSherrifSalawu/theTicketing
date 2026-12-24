@@ -14,7 +14,7 @@ func (a *Application) routers() http.Handler {
 
 	// JSON API — events. Browsing is public; writing needs a login and,
 	// for update/delete, ownership.
-	mux.HandleFunc("GET /events", a.GetEvent)
+	mux.HandleFunc("GET /events", a.EventsHandler)
 	mux.HandleFunc("GET /events/{id}", a.GetEventByID)
 	mux.Handle("POST /events", auth(a.CreateEvent))
 	mux.Handle("PUT /events/{id}", auth(a.UpdateEvent))
@@ -40,7 +40,7 @@ func (a *Application) routers() http.Handler {
 	// "{$}" matches exactly "/" (not a subtree) so it doesn't swallow
 	// every unmatched path as the homepage.
 	mux.HandleFunc("GET /{$}", a.HomePageHandler)
-	mux.Handle("GET /dashboard", auth(a.HomePageHandler))
+	mux.Handle("GET /dashboard", auth(a.BrowsePageHandler))
 	mux.HandleFunc("GET /events-partial", a.EventsPartialHandler)
 
 	// Event and ticket pages. Singular /event/... keeps them apart from

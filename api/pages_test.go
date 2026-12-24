@@ -106,6 +106,7 @@ func TestTemplatesRender(t *testing.T) {
 		return with(m, "Events", buildEventCards([]*model.Event{event}), "Page", 1, "NextURL", "/events-partial?page=2",
 			"Filtered", false, "Query", "", "Location", "", "Category", "Music", "Categories", EventCategories)
 	}
+	card := buildEventCard(event)
 	form := newEventForm()
 	form.Errors["date"] = "Start time must be in the future."
 
@@ -114,8 +115,10 @@ func TestTemplatesRender(t *testing.T) {
 		data map[string]any
 		want []string
 	}{
-		{"home.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
-		{"home.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
+		{"landing.tmpl", with(base(nil), "Next", &card, "Events", buildEventCards([]*model.Event{event}), "Categories", EventCategories), []string{"Next up", `href="/event/e1"`, "Coming up", `href="/events?category=Music"`, `action="/events"`}},
+		{"landing.tmpl", with(base(nil), "Next", (*EventCard)(nil), "Events", []EventCard{}, "Categories", EventCategories), []string{"Hosting an event", `href="/event/new"`}},
+		{"browse.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
+		{"browse.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
 		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
 		{"event.tmpl", with(base(&model.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &model.User{ID: "u2"}, 3, "Only 2 left.")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
 			// The picker must not inherit the form's outerHTML swap, or the
@@ -151,8 +154,8 @@ func TestTemplatesRender(t *testing.T) {
 		page, block string
 		data        any
 	}{
-		{"home.tmpl", "event_grid", grid(map[string]any{})},
-		{"home.tmpl", "event_grid", map[string]any{"Events": nil, "Page": 1, "Filtered": true}},
+		{"browse.tmpl", "event_grid", grid(map[string]any{})},
+		{"browse.tmpl", "event_grid", map[string]any{"Events": nil, "Page": 1, "Filtered": true}},
 		{"event.tmpl", "booking_panel", newBookingPanel(event, user, 1, "")},
 		{"manage_event.tmpl", "event_form", form},
 		{"my_tickets.tmpl", "ticket_row", newTicketRow(ticket, "This event has started.")},
@@ -192,5 +195,21 @@ func TestUnauthorizedPageRequests(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"error"`) {
 		t.Errorf("API 404: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestSplitLanding(t *testing.T) {
+	ev := func(name string, seats int) *model.Event {
+		return &model.Event{Id: name, EventName: name, AvailableTickets: seats, TotalCapacity: 10}
+	}
+	next, rest := splitLanding([]*model.Event{ev("soldout", 0), ev("a", 5), ev("b", 5), ev("c", 5), ev("d", 5)})
+	if next == nil || next.Name != "a" {
+		t.Fatalf("hero = %+v, want the first event with seats", next)
+	}
+	if len(rest) != landingCards || rest[0].Id != "soldout" || rest[1].Id != "b" {
+		t.Errorf("rest = %v", rest)
+	}
+	if next, rest := splitLanding(nil); next != nil || len(rest) != 0 {
+		t.Errorf("no events: %v, %v", next, rest)
 	}
 }
