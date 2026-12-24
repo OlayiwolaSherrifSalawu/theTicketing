@@ -1,0 +1,40 @@
+{{define "title"}}Review links{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main class="mx-auto w-full max-w-4xl px-4 py-8">
+  <h1 class="text-3xl font-bold text-ink">Review links</h1>
+  <p class="mt-2 text-ink-soft">Every link members have shared, the most reported first. Three reports hide a link until you decide.</p>
+
+  <div class="mt-6">{{template "flash" .}}</div>
+
+  {{if .Links}}
+  <ul class="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
+    {{range .Links}}
+    <li class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <div class="min-w-0 flex-1">
+        <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="font-bold break-words text-ink hover:text-brand-600">{{.Title}} ↗</a>
+        <p class="mt-1 text-sm break-all text-ink-soft">{{.URL}}</p>
+        <p class="mt-1 text-sm break-words text-ink-soft">{{.Day}} · {{.Address}} · added by {{.By}}</p>
+        {{if .Reports}}<p class="mt-2 text-sm font-medium text-brand-700">{{.Reports}} {{if eq .Reports 1}}report{{else}}reports{{end}}: {{range $i, $r := .Reasons}}{{if $i}}; {{end}}{{$r}}{{end}}{{if .Hidden}}. Hidden from visitors{{end}}</p>{{end}}
+      </div>
+      <div class="flex gap-2">
+        {{if .Reports}}
+        <form hx-post="/admin/links/keep" hx-swap="none"><input type="hidden" name="url" value="{{.URL}}" /><button type="submit" aria-label="Keep {{.Title}}" class="rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Keep</button></form>
+        {{end}}
+        <form hx-post="/admin/links/remove" hx-swap="none" hx-confirm="Remove this link? Nobody will be able to add it again."><input type="hidden" name="url" value="{{.URL}}" /><button type="submit" aria-label="Remove {{.Title}}" class="rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Remove</button></form>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">No shared links right now.</p>
+    <p class="mt-1 text-sm text-ink-soft">Links members add to Near you show up here.</p>
+  </div>
+  {{end}}
+</main>
+
+{{template "footer" .}}
+{{end}}

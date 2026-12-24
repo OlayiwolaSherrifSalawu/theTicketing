@@ -17,6 +17,9 @@ services:
       # Publish the sample events so the demo has something to book.
       - key: SeedDemo
         value: "true"
+      # Moderator's account email. Set it in the dashboard, after signing up.
+      - key: AdminEmail
+        sync: false
       - key: Host
         fromDatabase:
           name: theticketing-db

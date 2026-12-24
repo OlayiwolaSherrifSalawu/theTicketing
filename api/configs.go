@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +38,7 @@ type Application struct {
 	Templates     web.TemplateCache
 	JWTSecret     []byte
 	SecureCookies bool
+	AdminEmail    string // the moderator's account; empty means none
 }
 
 // MinJWTSecretLen is the shortest signing key accepted for HS256. A short
@@ -64,6 +66,7 @@ func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
 		Templates:     templateCache,
 		JWTSecret:     []byte(jwtSecret),
 		SecureCookies: os.Getenv("CookieSecure") != "false",
+		AdminEmail:    strings.ToLower(strings.TrimSpace(os.Getenv("AdminEmail"))),
 		InfoLogger:    infoLog,
 		ErroMessage:   errLog,
 	}, nil

@@ -46,6 +46,11 @@ func (a *Application) routers() http.Handler {
 	mux.Handle("POST /discover/add", auth(a.AddLinkHandler))
 	mux.Handle("POST /discover/add/details", auth(a.LinkDetailsHandler))
 	mux.Handle("POST /discover/add/remove", auth(a.RemoveLinkHandler))
+	mux.Handle("GET /discover/report", auth(a.ReportPageHandler))
+	mux.Handle("POST /discover/report", auth(a.ReportLinkHandler))
+	mux.Handle("GET /admin/links", auth(a.RequireAdmin(a.ReviewLinksHandler)))
+	mux.Handle("POST /admin/links/keep", auth(a.RequireAdmin(a.KeepLinkHandler)))
+	mux.Handle("POST /admin/links/remove", auth(a.RequireAdmin(a.BlockLinkHandler)))
 	mux.HandleFunc("GET /events-partial", a.EventsPartialHandler)
 
 	// Event and ticket pages. Singular /event/... keeps them apart from

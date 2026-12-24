@@ -105,8 +105,8 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Event, error) {
 				image_url, category, is_free, submitted_by IS NOT NULL,
 				2 * 6371 * asin(least(1, sqrt(power(sin(radians(lat - $1) / 2), 2)
 					+ cos(radians($1)) * cos(radians(lat)) * power(sin(radians(lng - $2) / 2), 2)))) AS km
-			FROM discovered_events
-			WHERE ($4 = '' OR city = $4) AND ends_at > now()
+			FROM discovered_events d
+			WHERE NOT `+hiddenLink+` AND ($4 = '' OR city = $4) AND ends_at > now()
 				AND ($5 = '' OR strpos(lower(title || ' ' || venue), lower($5)) > 0)
 				AND ($6 = '' OR category = $6)
 				AND ($7::boolean IS NULL OR is_free = $7)

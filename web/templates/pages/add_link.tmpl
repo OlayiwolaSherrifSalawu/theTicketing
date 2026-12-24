@@ -24,6 +24,7 @@
         <div class="min-w-0 flex-1">
           <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="font-bold break-words text-ink hover:text-brand-600">{{.Title}} ↗</a>
           <p class="mt-1 text-sm break-words text-ink-soft">{{.Day}} · {{.Address}} · {{.Source}}</p>
+          {{if .Hidden}}<p class="mt-1 text-sm font-medium text-brand-700">Hidden while we check reports about it.</p>{{end}}
         </div>
         <form hx-post="/discover/add/remove" hx-swap="none" hx-confirm="Remove this link from Near you?">
           <input type="hidden" name="url" value="{{.URL}}" />
