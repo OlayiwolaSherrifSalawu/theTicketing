@@ -44,7 +44,8 @@
 {{end}}
 
 {{define "found_card"}}
-<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="group flex flex-col overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+<div class="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500">
+<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="group flex flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500">
   {{if .ImageURL}}
   <img src="{{.ImageURL}}" alt="" class="h-44 w-full bg-brand-100 object-cover" loading="lazy" referrerpolicy="no-referrer" />
   {{else}}
@@ -62,9 +63,16 @@
     </p>
     <p class="mt-0.5 mb-4 text-sm text-ink-soft">{{or .Venue .Address}}</p>
     <div class="mt-auto flex items-center justify-between gap-3 border-t border-hairline pt-4">
-      <span class="min-w-0 text-sm break-words text-ink-soft">On {{.Source}} ↗{{if .Shared}}<span class="block text-xs">Shared by a member</span>{{end}}</span>
+      <span class="min-w-0 text-sm break-words text-ink-soft">On {{.Source}} ↗</span>
       <span class="shrink-0 text-base font-bold text-ink">{{.PriceLabel}}</span>
     </div>
   </div>
 </a>
+{{if .Shared}}
+<p class="flex items-center justify-between gap-3 border-t border-hairline px-5 py-2 text-xs text-ink-soft">
+  Shared by a member
+  <a href="/discover/report?url={{.URL}}" aria-label="Report {{.Title}}" class="py-1 font-semibold underline hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500">Report</a>
+</p>
+{{end}}
+</div>
 {{end}}

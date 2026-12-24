@@ -54,11 +54,7 @@ func (a *Application) AddLinkPageHandler(w http.ResponseWriter, r *http.Request)
 	}
 	rows := make([]sharedRow, 0, len(links))
 	for _, l := range links {
-		zone := time.UTC
-		if p, ok := discover.FindPlace(l.Address); ok {
-			zone = p.City.Zone
-		}
-		rows = append(rows, sharedRow{l, l.StartsAt.In(zone).Format("Mon, 2 Jan 2006")})
+		rows = append(rows, newSharedRow(l))
 	}
 	data := a.pageData(r, "discover")
 	data["Form"] = newLinkForm(linkFormValues{}, false)
@@ -128,6 +124,8 @@ func (a *Application) AddLinkHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		case errors.Is(err, discover.ErrAlreadyListed):
 			verr = fieldError("url", "That event is already on Near you.")
+		case errors.Is(err, discover.ErrBlocked):
+			verr = fieldError("url", "That link was removed from Near you and can't be added again.")
 		case errors.Is(err, discover.ErrTooManyShared):
 			verr = fieldError("url", "You've added a lot of links today. Try again tomorrow.")
 		default:

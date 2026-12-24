@@ -22,7 +22,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
 - **Private events:** hidden from every listing. Only the organizer, people with the invite link and ticket holders can open or book one. The link can be replaced at any time.
 - **Livestreams:** an event can carry a link to its stream.
 - **Near you:** finds events around a place or the visitor's location, filtered by category, price, date and distance. It combines events published here with listings from Eventbrite and Luma, which link back to the original. It covers 40 cities in Nigeria, Ghana, Kenya, Uganda, Tanzania, Rwanda and South Africa.
-- **Event links:** members can paste a link to an event we missed. The page's own event data fills in the form, and the listing shows on Near you, marked as shared by a member.
+- **Event links:** members can paste a link to an event we missed. The page's own event data fills in the form, and the listing shows on Near you, marked as shared by a member. Members can report a bad link; three reports hide it until the moderator keeps or removes it, and a removed link can't be added again.
 - **Ticket booking:**
   - Book 1–10 seats per order.
   - View your bookings.
@@ -97,6 +97,7 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `SSLMode` | no | `prefer` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full` |
 | `JWT` | yes | – | HS256 signing key of **at least 32 bytes**. The server won't start without it |
 | `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
+| `AdminEmail` | no | – | Email of the account that moderates shared links at `/admin/links`. Sign up with it **before** setting this: emails aren't verified, so whoever holds that account is the moderator |
 | `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
 | `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
 
@@ -357,6 +358,9 @@ curl -s -b jar $API/me/tickets
 | `GET`/`POST /discover/add` 🔒 | Add a link to an event on another site, and see the ones you've added |
 | `POST /discover/add/details` 🔒 | htmx fragment: the details form, filled in from the linked page |
 | `POST /discover/add/remove` 🔒 | Remove a link you added |
+| `GET`/`POST /discover/report` 🔒 | Report a link a member shared |
+| `GET /admin/links` 🔒 moderator | Every shared link, most reported first (404 for anyone else) |
+| `POST /admin/links/keep`, `POST /admin/links/remove` 🔒 moderator | Clear a link's reports, or take it down for good |
 | `POST /event/{id}/invite/reset` 🔒 | Replace a private event's invite link |
 | `GET /my/events` 🔒 | Events you organize, with tickets sold |
 | `GET /my/tickets` 🔒 | Your bookings |

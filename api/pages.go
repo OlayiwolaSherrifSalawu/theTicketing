@@ -25,20 +25,25 @@ import (
 // flashMessages are the only messages ?msg= can show, so the query string
 // can't be used to put arbitrary text on the page.
 var flashMessages = map[string]string{
-	"created": "Your event is live.",
-	"updated": "Changes saved.",
-	"deleted": "Event deleted.",
-	"invite":  "New invite link created. The old one no longer works.",
-	"shared":  "Thanks! Your link is now on Near you.",
-	"removed": "Link removed.",
-	"booked":  "You're booked! Your tickets are below.",
+	"created":  "Your event is live.",
+	"updated":  "Changes saved.",
+	"deleted":  "Event deleted.",
+	"invite":   "New invite link created. The old one no longer works.",
+	"shared":   "Thanks! Your link is now on Near you.",
+	"removed":  "Link removed.",
+	"reported": "Thanks for the report. We'll look at it.",
+	"kept":     "Link kept, and its reports cleared.",
+	"blocked":  "Link removed. It can't be added again.",
+	"booked":   "You're booked! Your tickets are below.",
 }
 
 // pageData is what every full page needs: the logged-in user (or nil),
 // the active nav item, the footer year and an optional flash message.
 func (a *Application) pageData(r *http.Request, active string) map[string]any {
+	user := a.currentUser(r)
 	return map[string]any{
-		"User":   a.currentUser(r),
+		"User":   user,
+		"Admin":  a.isAdmin(user),
 		"Active": active,
 		"Year":   time.Now().Year(),
 		"Flash":  flashMessages[r.URL.Query().Get("msg")],

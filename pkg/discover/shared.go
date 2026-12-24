@@ -26,6 +26,13 @@ func (s *Store) Share(ctx context.Context, userID string, e Event) error {
 	if today >= maxSharedPerDay {
 		return ErrTooManyShared
 	}
+	var blocked bool
+	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM blocked_links WHERE url = $1)`, e.URL).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return ErrBlocked
+	}
 	var url string
 	err := s.DB.QueryRowContext(ctx, `
 		INSERT INTO discovered_events AS d (url, source, city, title, venue, address, lat, lng,
@@ -33,7 +40,7 @@ func (s *Store) Share(ctx context.Context, userID string, e Event) error {
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
 		ON CONFLICT (url) DO UPDATE SET source = $2, city = $3, title = $4, venue = $5, address = $6,
 			lat = $7, lng = $8, starts_at = $9, ends_at = $10, has_time = $11, image_url = $12,
-			category = $13, is_free = $14, submitted_by = $15, submitted_at = now(), seen_at = now()
+			category = $13, is_free = $14, submitted_by = $15, submitted_at = now(), seen_at = now(), reviewed_at = NULL
 		WHERE d.ends_at < now()
 		RETURNING url`,
 		e.URL, e.Source, e.City, e.Title, e.Venue, e.Address, e.Lat, e.Lng,
@@ -48,11 +55,12 @@ func (s *Store) Share(ctx context.Context, userID string, e Event) error {
 type SharedLink struct {
 	URL, Source, Title, Address string
 	StartsAt                    time.Time
+	Hidden                      bool // reported, and waiting for a moderator
 }
 
 // SharedBy lists a member's links to events that haven't ended.
 func (s *Store) SharedBy(ctx context.Context, userID string) ([]SharedLink, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT url, source, title, address, starts_at FROM discovered_events
+	rows, err := s.DB.QueryContext(ctx, `SELECT url, source, title, address, starts_at, `+hiddenLink+` FROM discovered_events d
 		WHERE submitted_by = $1 AND ends_at > now() ORDER BY starts_at`, userID)
 	if err != nil {
 		return nil, err
@@ -61,7 +69,7 @@ func (s *Store) SharedBy(ctx context.Context, userID string) ([]SharedLink, erro
 	var links []SharedLink
 	for rows.Next() {
 		var l SharedLink
-		if err := rows.Scan(&l.URL, &l.Source, &l.Title, &l.Address, &l.StartsAt); err != nil {
+		if err := rows.Scan(&l.URL, &l.Source, &l.Title, &l.Address, &l.StartsAt, &l.Hidden); err != nil {
 			return nil, err
 		}
 		links = append(links, l)
