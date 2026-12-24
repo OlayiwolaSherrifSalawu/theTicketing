@@ -42,6 +42,36 @@ func openApp(t *testing.T) (*web.Application, *sql.DB) {
 	return app, db
 }
 
+// loginToken is a login token for the account with this ID.
+func loginToken(t *testing.T, app *web.Application, userID string) string {
+	t.Helper()
+	u, err := app.Accounts.Users.ByID(t.Context(), userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := app.Accounts.Tokens.Issue(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+func TestSiteURL(t *testing.T) {
+	t.Setenv("SiteURL", "")
+	t.Setenv("RENDER_EXTERNAL_URL", "")
+	if got := siteURL(); got != "http://localhost:4000" {
+		t.Errorf("by default = %q", got)
+	}
+	t.Setenv("RENDER_EXTERNAL_URL", "https://x.onrender.com")
+	if got := siteURL(); got != "https://x.onrender.com" {
+		t.Errorf("on Render = %q", got)
+	}
+	t.Setenv("SiteURL", "https://tickets.example.com")
+	if got := siteURL(); got != "https://tickets.example.com" {
+		t.Errorf("when set = %q", got)
+	}
+}
+
 func TestNewRejectsWeakSecret(t *testing.T) {
 	for _, secret := range []string{"", "short"} {
 		if _, err := New(&sql.DB{}, secret); err == nil {

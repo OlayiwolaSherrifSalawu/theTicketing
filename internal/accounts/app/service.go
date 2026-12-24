@@ -1,10 +1,11 @@
-// Package app holds what people can do with accounts: sign up, log in and
-// be recognised on later requests.
+// Package app holds what people can do with accounts: sign up, log in, be
+// recognised on later requests, reset a password and delete the account.
 package app
 
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 	"time"
 
@@ -19,6 +20,11 @@ type Service struct {
 	Users     accounts.Users
 	Tokens    *Tokens
 	Moderator accounts.Moderator
+
+	Mail    Mailer      // nil turns password reset off
+	SiteURL string      // where reset links point; needed with Mail
+	Log     *log.Logger // for emails that fail to send; needed with Mail
+	resets  resetLimit
 }
 
 // SignUp opens an account. It returns an *accounts.InvalidError for bad
@@ -59,12 +65,25 @@ func (s *Service) LogIn(ctx context.Context, email, password string) (string, er
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
 		return "", accounts.ErrBadCredentials
 	}
-	return s.Tokens.Issue(u.ID)
+	return s.Tokens.Issue(u)
 }
 
-// User returns the account with this ID, or ErrNotFound.
-func (s *Service) User(ctx context.Context, id string) (*accounts.User, error) {
-	return s.Users.ByID(ctx, id)
+// Recognise returns the account a login token belongs to. It returns
+// ErrNotFound if the token is forged or expired, or if the account was
+// deleted or changed its password since.
+func (s *Service) Recognise(ctx context.Context, token string) (*accounts.User, error) {
+	id := claimed(token)
+	if uuid.Validate(id) != nil {
+		return nil, accounts.ErrNotFound
+	}
+	u, err := s.Users.ByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !s.Tokens.Verify(token, u) {
+		return nil, accounts.ErrNotFound
+	}
+	return u, nil
 }
 
 // Delete closes an account for good, along with everything that belongs to

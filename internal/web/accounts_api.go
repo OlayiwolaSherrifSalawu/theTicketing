@@ -68,8 +68,8 @@ func (a *Application) LoginUser(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// LogoutHandler clears the access cookie. JWTs are stateless, so a token
-// a client kept elsewhere stays valid until it expires.
+// LogoutHandler clears the access cookie. A token a client kept elsewhere
+// stays valid until it expires or the password changes.
 func (a *Application) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, a.accessCookie("", -1))
 	if r.Header.Get("HX-Request") != "" {
@@ -80,13 +80,7 @@ func (a *Application) LogoutHandler(w http.ResponseWriter, r *http.Request) {
 
 // MeHandler returns the logged-in user.
 func (a *Application) MeHandler(w http.ResponseWriter, r *http.Request) {
-	userID, _ := extractUserFromContext(r.Context())
-	user, err := a.Accounts.User(r.Context(), userID)
-	if err != nil {
-		a.storeError(w, err)
-		return
-	}
-	if err := writeJSON(w, http.StatusOK, newUserJSON(user)); err != nil {
+	if err := writeJSON(w, http.StatusOK, newUserJSON(a.currentUser(r))); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }

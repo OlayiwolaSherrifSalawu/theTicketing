@@ -26,6 +26,7 @@ var flashMessages = map[string]string{
 	"kept":            "Link kept, and its reports cleared.",
 	"blocked":         "Link removed. It can't be added again.",
 	"account-deleted": "Your account has been deleted.",
+	"password-reset":  "Your password has been changed. Log in with the new one.",
 	"booked":          "You're booked! Your tickets are below.",
 }
 
@@ -42,21 +43,24 @@ func (a *Application) pageData(r *http.Request, active string) map[string]any {
 	}
 }
 
-// currentUser returns the logged-in user, or nil for guests and for
-// tokens whose user no longer exists.
+// currentUser returns the logged-in user, or nil for guests.
 func (a *Application) currentUser(r *http.Request) *accounts.User {
 	if user, ok := r.Context().Value(userKey{}).(*accounts.User); ok {
 		return user
 	}
-	id, ok := a.authenticate(r)
-	if !ok {
-		return nil
-	}
-	user, err := a.Accounts.User(r.Context(), id)
+	user, err := a.authenticate(r)
 	if err != nil {
 		return nil
 	}
 	return user
+}
+
+// currentUserID is the logged-in user's ID, or "" for guests.
+func (a *Application) currentUserID(r *http.Request) string {
+	if user := a.currentUser(r); user != nil {
+		return user.ID
+	}
+	return ""
 }
 
 func (a *Application) render(w http.ResponseWriter, status int, page string, data map[string]any) {
@@ -100,8 +104,7 @@ func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*ticket
 		a.notFound(w, r)
 		return nil, false
 	}
-	userID, _ := a.authenticate(r)
-	event, err := a.Ticketing.Event(r.Context(), id, viewer(r, userID))
+	event, err := a.Ticketing.Event(r.Context(), id, viewer(r, a.currentUserID(r)))
 	if errors.Is(err, ticketing.ErrNotFound) {
 		a.notFound(w, r)
 		return nil, false

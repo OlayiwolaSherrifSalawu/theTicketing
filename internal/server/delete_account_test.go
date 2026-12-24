@@ -77,7 +77,7 @@ func TestDeleteAccount(t *testing.T) {
 		return got.AvailableTickets
 	}
 	call := func(u *accounts.User, method, path, body string) *httptest.ResponseRecorder {
-		token, _ := app.Accounts.Tokens.Issue(u.ID)
+		token, _ := app.Accounts.Tokens.Issue(u)
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		req.Header.Set("Accept", "text/html")
 		req.AddCookie(&http.Cookie{Name: "access", Value: token})

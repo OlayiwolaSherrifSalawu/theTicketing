@@ -49,17 +49,12 @@ func (a *Application) RecoverPanic(next http.Handler) http.Handler {
 		})
 }
 
-// RequireAuthentication lets members through. Tokens outlive a deleted
-// account, so it checks that the account still exists.
+// RequireAuthentication lets members through, with their account in the
+// context.
 func (a *Application) RequireAuthentication(next http.Handler) http.Handler {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
-			userID, ok := a.authenticate(r)
-			if !ok {
-				a.unauthorized(w, r)
-				return
-			}
-			user, err := a.Accounts.User(r.Context(), userID)
+			user, err := a.authenticate(r)
 			if errors.Is(err, accounts.ErrNotFound) {
 				a.unauthorized(w, r)
 				return
@@ -72,13 +67,14 @@ func (a *Application) RequireAuthentication(next http.Handler) http.Handler {
 		})
 }
 
-// authenticate validates the request's JWT and returns the user ID in it.
-func (a *Application) authenticate(r *http.Request) (string, bool) {
+// authenticate returns the account whose login token the request carries, or
+// accounts.ErrNotFound for guests.
+func (a *Application) authenticate(r *http.Request) (*accounts.User, error) {
 	raw := a.getToken(r)
 	if raw == "" {
-		return "", false
+		return nil, accounts.ErrNotFound
 	}
-	return a.Accounts.Tokens.Verify(raw)
+	return a.Accounts.Recognise(r.Context(), raw)
 }
 
 // unauthorized sends people using the site to the login page, with a

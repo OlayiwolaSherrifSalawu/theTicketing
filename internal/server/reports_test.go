@@ -41,7 +41,7 @@ func TestReportLink(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Accept", "text/html")
 		if user != "" {
-			token, _ := app.Accounts.Tokens.Issue(user)
+			token := loginToken(t, app, user)
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		rec := httptest.NewRecorder()

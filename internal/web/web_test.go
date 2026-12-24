@@ -68,6 +68,13 @@ func TestRequireAuthentication(t *testing.T) {
 		gotUser, _ = extractUserFromContext(r.Context())
 	}))
 	future := time.Now().Add(time.Hour).Unix()
+	const u1, u2 = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+	valid, err := app.Accounts.Tokens.Issue(&accounts.User{ID: u1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reset, _ := app.Accounts.Tokens.IssueReset(&accounts.User{ID: u1})
+	stale, _ := app.Accounts.Tokens.Issue(&accounts.User{ID: u1, PasswordHash: "an old password"})
 
 	tests := []struct {
 		name   string
@@ -76,13 +83,16 @@ func TestRequireAuthentication(t *testing.T) {
 	}{
 		{"missing", "", http.StatusUnauthorized},
 		{"garbage", "not-a-jwt", http.StatusUnauthorized},
-		{"expired", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": "u1", "exp": time.Now().Add(-time.Hour).Unix()}), http.StatusUnauthorized},
-		{"no exp", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": "u1"}), http.StatusUnauthorized},
-		{"wrong key", signed(t, jwt.SigningMethodHS256, []byte("another-secret-of-at-least-32-bytes!!"), jwt.MapClaims{"userID": "u1", "exp": future}), http.StatusUnauthorized},
-		{"wrong alg", signed(t, jwt.SigningMethodHS512, []byte(testSecret), jwt.MapClaims{"userID": "u1", "exp": future}), http.StatusUnauthorized},
-		{"alg none", signed(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, jwt.MapClaims{"userID": "u1", "exp": future}), http.StatusUnauthorized},
+		{"expired", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": u1, "exp": time.Now().Add(-time.Hour).Unix()}), http.StatusUnauthorized},
+		{"no exp", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": u1}), http.StatusUnauthorized},
+		{"wrong key", signed(t, jwt.SigningMethodHS256, []byte("another-secret-of-at-least-32-bytes!!"), jwt.MapClaims{"userID": u1, "exp": future}), http.StatusUnauthorized},
+		{"wrong alg", signed(t, jwt.SigningMethodHS512, []byte(testSecret), jwt.MapClaims{"userID": u1, "exp": future}), http.StatusUnauthorized},
+		{"alg none", signed(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, jwt.MapClaims{"userID": u1, "exp": future}), http.StatusUnauthorized},
 		{"non-string user", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": 42, "exp": future}), http.StatusUnauthorized},
-		{"valid", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": "u1", "exp": future}), http.StatusOK},
+		{"unbound key", signed(t, jwt.SigningMethodHS256, []byte(testSecret), jwt.MapClaims{"userID": u1, "exp": future}), http.StatusUnauthorized},
+		{"reset link", reset, http.StatusUnauthorized},
+		{"password changed", stale, http.StatusUnauthorized},
+		{"valid", valid, http.StatusOK},
 	}
 	for _, tt := range tests {
 		gotUser = ""
@@ -95,13 +105,13 @@ func TestRequireAuthentication(t *testing.T) {
 		if rec.Code != tt.status {
 			t.Errorf("%s: status %d, want %d", tt.name, rec.Code, tt.status)
 		}
-		if tt.status == http.StatusOK && gotUser != "u1" {
-			t.Errorf("%s: user in context = %q, want u1", tt.name, gotUser)
+		if tt.status == http.StatusOK && gotUser != u1 {
+			t.Errorf("%s: user in context = %q, want %q", tt.name, gotUser, u1)
 		}
 	}
 
 	// The cookie works too, and an issued token is accepted.
-	token, err := app.Accounts.Tokens.Issue("u2")
+	token, err := app.Accounts.Tokens.Issue(&accounts.User{ID: u2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +119,7 @@ func TestRequireAuthentication(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "access", Value: token})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK || gotUser != "u2" {
+	if rec.Code != http.StatusOK || gotUser != u2 {
 		t.Errorf("cookie auth: status %d user %q", rec.Code, gotUser)
 	}
 
@@ -150,7 +160,7 @@ func TestRejectedBeforeDatabase(t *testing.T) {
 	app := newTestApp(t)
 	app.InfoLogger.SetOutput(new(strings.Builder))
 	router := app.Routes()
-	token, _ := app.Accounts.Tokens.Issue("11111111-1111-1111-1111-111111111111")
+	token, _ := app.Accounts.Tokens.Issue(&accounts.User{ID: "11111111-1111-1111-1111-111111111111"})
 
 	tests := []struct {
 		method, path, body string

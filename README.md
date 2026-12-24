@@ -14,7 +14,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
 
 ## Features
 
-- **Accounts:** sign up, log in, log out and delete your account. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
+- **Accounts:** sign up, log in, log out, reset a forgotten password and delete your account. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
 - **Events:**
   - Anyone can browse events, search by name or location, filter by category and page through results.
   - Logged-in users can publish events.
@@ -99,6 +99,8 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
 | `AdminEmail` | no | – | Email of the account that moderates shared links at `/admin/links`. Sign up with it **before** setting this: emails aren't verified, so whoever holds that account is the moderator |
 | `ContactEmail` | no | – | Address shown publicly on the terms and privacy pages, for questions and requests to delete an account |
+| `BrevoAPIKey`, `EmailFrom` | no | – | A [Brevo](https://www.brevo.com) API key and a sender address verified there, for password reset emails. Without both, the reset pages are off |
+| `SiteURL` | no | `RENDER_EXTERNAL_URL`, then `http://localhost:4000` | The public address that links in emails point to. Set it if you use your own domain |
 | `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
 | `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
 
@@ -113,6 +115,7 @@ Settings come from environment variables. If a `config.env` file exists in the w
 Pushes to `main` redeploy automatically.
 
 - **The database is private.** It accepts connections only from Render's internal network.
+- **Password reset emails need two settings.** Create a free Brevo account, verify a sender address, and add `BrevoAPIKey` and `EmailFrom` in the service's Environment tab. The site uses Brevo's web API because free Render services can't reach SMTP ports. If Brevo's "Block unknown IP addresses" setting is on, it refuses the site's requests.
 - **Free-plan limits:**
   - Free web services sleep after a period without traffic, so the first request after that takes a while.
   - Free databases expire after a fixed period. Check Render's current plan limits, and move to a paid database plan to keep the data.
@@ -140,7 +143,7 @@ flowchart LR
 ```
 
 **Request flow:**
-1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT, checks that the account still exists and puts the user in the request context.
+1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT against the account it names, and puts the user in the request context.
 2. The handler decodes the body and calls the **app** layer of the area it needs, such as `Book` in `internal/ticketing/app`.
 3. The app layer checks the area's rules, which live in its **domain** package, and then its **postgres** store. Invalid input returns `422` with the field name. Other failures are named errors such as `ErrNotFound`, `ErrForbidden`, `ErrSoldOut` and `ErrEventStarted`, never raw driver errors.
 4. One function, `storeError`, maps those errors to HTTP statuses, so every endpoint reports errors the same way.
@@ -154,6 +157,7 @@ flowchart LR
   ```
   Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
 - **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
+- **A new password ends every login.** Login and reset tokens are signed with keys derived from the server's secret and the account's password hash. Changing the password invalidates them all at once, which also makes a reset link work only once, with no table of tokens to keep. Reset links last an hour, and an account can be sent three an hour.
 - **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
 - **One set of rules for the API and the pages.** The pages and the API call the same `app` actions, so a rule changes in one place.
 - **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
@@ -355,6 +359,8 @@ curl -s -b jar $API/me/tickets
 | `GET /events` | Browse upcoming events: search, category filter, "Load more" paging. Requests that don't accept `text/html` get the JSON listing instead |
 | `GET /dashboard` 🔒 | Same browse page for logged-in users |
 | `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. `?next=` returns you to the page you came from |
+| `GET`/`POST /forgot-password` | Ask for a password reset link by email. The answer never says whether the address has an account |
+| `GET`/`POST /reset-password` | Choose a new password with a link from the email |
 | `GET /account` 🔒 | Your details, and deleting your account |
 | `POST /account/delete` 🔒 | Delete your account after checking your password, then go to the landing page |
 | `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |
@@ -422,6 +428,7 @@ internal/ticketing/   events, seats, bookings and private invites, in the same t
 internal/discovery/   events on other sites, places, shared links and reports, in the same layers, plus:
   sites/              the only code that contacts other websites
 internal/database/    connects to PostgreSQL and applies the migrations
+internal/email/       sends email through Brevo's HTTP API
 internal/seed/        the demo events, and the import of the artist dataset
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
@@ -433,8 +440,8 @@ The code follows domain-driven design: accounts, ticketing and discovery each ke
 ## Roadmap
 
 - **Payments:** bookings record a price but are reservations only. No payment provider is integrated.
-- **Accounts:** password reset and email verification.
-- **Tokens:** server-side token revocation. Logout clears the cookie, but a copied JWT stays valid until it expires.
+- **Accounts:** email verification.
+- **Tokens:** server-side token revocation. Logout clears the cookie, but a copied JWT stays valid until it expires or the password changes.
 
 ## License
 

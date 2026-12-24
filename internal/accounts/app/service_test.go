@@ -36,6 +36,17 @@ func (m memory) ByEmail(_ context.Context, email string) (*accounts.User, error)
 	return nil, accounts.ErrNotFound
 }
 
+func (m memory) ChangePassword(ctx context.Context, id, oldHash, newHash string) error {
+	u, err := m.ByID(ctx, id)
+	if err != nil || u.PasswordHash != oldHash {
+		return accounts.ErrNotFound
+	}
+	changed := *u
+	changed.PasswordHash = newHash
+	m[u.EmailAddress] = &changed
+	return nil
+}
+
 func (m memory) Delete(ctx context.Context, id string) error {
 	u, err := m.ByID(ctx, id)
 	if err == nil {
@@ -102,8 +113,8 @@ func TestSignUpAndLogIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id, ok := tokens.Verify(token); !ok || id != u.ID {
-		t.Errorf("token is for %q, %v; want %q", id, ok, u.ID)
+	if got, err := s.Recognise(ctx, token); err != nil || got.ID != u.ID {
+		t.Errorf("token is for %+v, %v; want %q", got, err, u.ID)
 	}
 
 	users["locked@example.com"] = &accounts.User{ID: "x", EmailAddress: "locked@example.com", PasswordHash: accounts.LockedPassword}

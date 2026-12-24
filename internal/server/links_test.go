@@ -40,7 +40,7 @@ func TestShareLink(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("HX-Request", "true")
 		if user != "" {
-			token, _ := app.Accounts.Tokens.Issue(user)
+			token := loginToken(t, app, user)
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		rec := httptest.NewRecorder()
@@ -49,7 +49,7 @@ func TestShareLink(t *testing.T) {
 	}
 	page := func(user string) string {
 		req := httptest.NewRequest(http.MethodGet, "/discover/add", nil)
-		token, _ := app.Accounts.Tokens.Issue(user)
+		token := loginToken(t, app, user)
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
