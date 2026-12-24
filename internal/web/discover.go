@@ -12,6 +12,7 @@ import (
 
 	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
 
 const (
@@ -40,6 +41,7 @@ type foundCard struct {
 	PriceLabel string
 	Distance   string
 	DayLabel   string // for listings with no start time
+	Poster     web.Poster
 }
 
 // DiscoverHandler shows events around a place: ours first, then listings
@@ -168,7 +170,8 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 }
 
 func newFoundCard(e discovery.Event, zone *time.Location) foundCard {
-	c := foundCard{Event: e, PriceLabel: "See price", DayLabel: e.StartsAt.In(zone).Format("Mon, 2 Jan 2006")}
+	c := foundCard{Event: e, PriceLabel: "See price", DayLabel: e.StartsAt.In(zone).Format("Mon, 2 Jan 2006"),
+		Poster: web.Poster{At: e.StartsAt.In(zone), Local: e.HasTime}}
 	if e.IsFree != nil {
 		c.PriceLabel = "Paid"
 		if *e.IsFree {

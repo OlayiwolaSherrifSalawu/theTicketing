@@ -59,6 +59,7 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 		InfoLogger:    infoLog,
 		ErroMessage:   log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile),
 		SecureCookies: os.Getenv("CookieSecure") != "false",
+		ContactEmail:  os.Getenv("ContactEmail"),
 	}, nil
 }
 

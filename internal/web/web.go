@@ -13,7 +13,7 @@ import (
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
 
-// Application serves the site. Every field but SecureCookies must be set.
+// Application serves the site. Every field up to the loggers must be set.
 type Application struct {
 	Accounts      *accountsapp.Service
 	Ticketing     *ticketingapp.Service
@@ -22,5 +22,6 @@ type Application struct {
 	PingDB        func(context.Context) error // for the health check
 	InfoLogger    *log.Logger
 	ErroMessage   *log.Logger
-	SecureCookies bool // send cookies over https only
+	SecureCookies bool   // send cookies over https only
+	ContactEmail  string // shown on the terms and privacy pages; may be empty
 }

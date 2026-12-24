@@ -20,6 +20,7 @@ type EventCard struct {
 	Category    string
 	PriceLabel  string
 	ImageURL    string
+	Poster      web.Poster // shown when there is no picture
 }
 
 func buildEventCard(e *ticketing.Event) EventCard {
@@ -41,7 +42,8 @@ func buildEventCard(e *ticketing.Event) EventCard {
 		StatusClass: statusClass,
 		Category:    e.Category,
 		PriceLabel:  web.Price(e.PriceCents),
-		ImageURL:    e.ImageURL, // empty: templates show a plain placeholder
+		ImageURL:    e.ImageURL, // empty: templates show the poster
+		Poster:      web.Poster{At: e.StartTime.UTC(), Local: true},
 	}
 }
 

@@ -49,7 +49,7 @@
   {{if .ImageURL}}
   <img src="{{.ImageURL}}" alt="" class="h-44 w-full bg-brand-100 object-cover" loading="lazy" referrerpolicy="no-referrer" />
   {{else}}
-  <div class="flex h-44 items-center justify-center bg-brand-100" aria-hidden="true"><span class="text-2xl font-bold text-brand-500/60">{{.Category}}</span></div>
+  {{template "poster" .Poster}}
   {{end}}
   <div class="flex flex-1 flex-col p-5">
     <div class="flex items-center justify-between gap-3 text-xs font-semibold">

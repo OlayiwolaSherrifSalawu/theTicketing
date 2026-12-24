@@ -98,6 +98,7 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `JWT` | yes | – | HS256 signing key of **at least 32 bytes**. The server won't start without it |
 | `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
 | `AdminEmail` | no | – | Email of the account that moderates shared links at `/admin/links`. Sign up with it **before** setting this: emails aren't verified, so whoever holds that account is the moderator |
+| `ContactEmail` | no | – | Address shown publicly on the terms and privacy pages, for questions and requests to delete an account |
 | `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
 | `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
 
@@ -358,6 +359,7 @@ curl -s -b jar $API/me/tickets
 | `GET`/`POST /event/new` 🔒 | Create an event, with field errors shown inline |
 | `GET`/`POST /event/{id}/edit` 🔒 | Edit your event (404 for anyone else) |
 | `POST /event/{id}/delete` 🔒 | Delete your event after a confirmation |
+| `GET /terms`, `GET /privacy` | Terms of service and privacy policy |
 | `GET /discover` | Events near a place: `place` or `lat`+`lng`, `km`, `q`, `category`, `price`, `when` |
 | `GET`/`POST /discover/add` 🔒 | Add a link to an event on another site, and see the ones you've added |
 | `POST /discover/add/details` 🔒 | htmx fragment: the details form, filled in from the linked page |

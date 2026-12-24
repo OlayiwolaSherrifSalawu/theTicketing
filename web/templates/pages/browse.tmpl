@@ -3,6 +3,7 @@
 {{define "content"}}
 {{template "nav" .}}
 
+<main class="w-full">
 <form
   id="event-search"
   hx-get="/events-partial"
@@ -58,6 +59,7 @@
     {{template "event_grid" .}}
   </div>
 </section>
+</main>
 
 {{template "footer" .}}
 {{end}}

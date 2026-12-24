@@ -22,6 +22,7 @@ var funcs = template.FuncMap{
 	"isoTime":   func(t time.Time) string { return t.UTC().Format(time.RFC3339) },
 	"dateLabel": func(t time.Time) string { return t.UTC().Format("Mon, Jan 2, 2006") },
 	"timeLabel": func(t time.Time) string { return t.UTC().Format("3:04 PM") + " UTC" },
+	"part":      func(p Poster, kind, layout string) posterPart { return posterPart{p, kind, p.At.Format(layout)} },
 	"upTo": func(n int) []int {
 		s := make([]int, n)
 		for i := range s {
@@ -29,6 +30,19 @@ var funcs = template.FuncMap{
 		}
 		return s
 	},
+}
+
+// Poster is the date shown in place of a missing picture. Local ones are
+// moved to the viewer's timezone by the script in base.tmpl; the others are
+// dates without a time, which are the same everywhere.
+type Poster struct {
+	At    time.Time
+	Local bool
+}
+
+type posterPart struct {
+	Poster
+	Kind, Text string
 }
 
 // Price formats an amount in cents for display; zero is "Free".

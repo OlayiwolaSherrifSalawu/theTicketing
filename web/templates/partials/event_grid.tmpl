@@ -31,9 +31,7 @@
   {{if .ImageURL}}
   <img src="{{.ImageURL}}" alt="" class="h-44 w-full object-cover" loading="lazy" />
   {{else}}
-  <div class="flex h-44 items-center justify-center bg-brand-100" aria-hidden="true">
-    <span class="text-2xl font-bold text-brand-500/60">{{.Category}}</span>
-  </div>
+  {{template "poster" .Poster}}
   {{end}}
   <div class="p-5">
     <div class="flex items-center justify-between text-xs font-semibold">
