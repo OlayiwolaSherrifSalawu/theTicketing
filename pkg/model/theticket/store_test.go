@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
+	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 	"github.com/google/uuid"
@@ -34,18 +36,18 @@ func openStore(t *testing.T) *theticket.TheTicketModel {
 	return &theticket.TheTicketModel{DB: db}
 }
 
-func newUser(t *testing.T, s *theticket.TheTicketModel) *model.User {
+func newUser(t *testing.T, s *theticket.TheTicketModel) *accounts.User {
 	t.Helper()
 	id := uuid.NewString()
-	u := &model.User{ID: id, UserName: "u-" + id[:8], EmailAddress: id + "@example.com", TimeStamp: time.Now(), HashPassword: "x"}
-	if err := s.Insert(context.Background(), u); err != nil {
+	u := &accounts.User{ID: id, UserName: "u-" + id[:8], EmailAddress: id + "@example.com", CreatedAt: time.Now(), PasswordHash: accounts.LockedPassword}
+	if err := (&accountsdb.Users{DB: s.DB}).Add(context.Background(), u); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.DB.Exec("DELETE FROM users WHERE id = $1", id) })
 	return u
 }
 
-func newEvent(t *testing.T, s *theticket.TheTicketModel, owner *model.User, capacity, available int, start time.Time) *model.Event {
+func newEvent(t *testing.T, s *theticket.TheTicketModel, owner *accounts.User, capacity, available int, start time.Time) *model.Event {
 	t.Helper()
 	e := &model.Event{
 		EventName: "Test " + uuid.NewString()[:8], Location: "Lagos", StartTime: start,
@@ -57,26 +59,6 @@ func newEvent(t *testing.T, s *theticket.TheTicketModel, owner *model.User, capa
 	}
 	t.Cleanup(func() { s.DB.Exec("DELETE FROM events WHERE id = $1", e.Id) })
 	return e
-}
-
-func TestUserDuplicates(t *testing.T) {
-	s := openStore(t)
-	ctx := context.Background()
-	u := newUser(t, s)
-
-	dupEmail := *u
-	dupEmail.ID, dupEmail.UserName = uuid.NewString(), "other-"+u.ID[:8]
-	if err := s.Insert(ctx, &dupEmail); !errors.Is(err, theticket.ErrDuplicateEmail) {
-		t.Errorf("duplicate email: %v", err)
-	}
-	dupName := *u
-	dupName.ID, dupName.EmailAddress = uuid.NewString(), "other-"+u.EmailAddress
-	if err := s.Insert(ctx, &dupName); !errors.Is(err, theticket.ErrDuplicateUsername) {
-		t.Errorf("duplicate username: %v", err)
-	}
-	if _, err := s.GetByID(ctx, uuid.NewString()); !errors.Is(err, theticket.ErrNotFound) {
-		t.Errorf("GetByID missing: %v", err)
-	}
 }
 
 func TestEventOwnership(t *testing.T) {
@@ -157,7 +139,7 @@ func TestConcurrentBookingNeverOversells(t *testing.T) {
 	ctx := context.Background()
 	owner := newUser(t, s)
 	e := newEvent(t, s, owner, 10, 10, time.Now().Add(24*time.Hour))
-	buyers := make([]*model.User, 20)
+	buyers := make([]*accounts.User, 20)
 	for i := range buyers {
 		buyers[i] = newUser(t, s)
 	}

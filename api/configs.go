@@ -12,10 +12,12 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
+	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
+	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
@@ -32,24 +34,20 @@ type Application struct {
 	ErroMessage   *log.Logger
 	InfoLogger    *log.Logger
 	DB            *sql.DB
+	Accounts      *accountsapp.Service
 	TheTicket     *theticket.TheTicketModel
 	Discover      *discover.Service
 	Links         *discover.LinkReader
 	Templates     web.TemplateCache
-	JWTSecret     []byte
 	SecureCookies bool
-	AdminEmail    string // the moderator's account; empty means none
 }
 
-// MinJWTSecretLen is the shortest signing key accepted for HS256. A short
-// or empty key makes tokens trivially forgeable, so startup refuses it.
-const MinJWTSecretLen = 32
-
 // NewApplication wires the app together. jwtSecret must be at least
-// MinJWTSecretLen bytes.
+// accountsapp.MinSecretLen bytes.
 func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
-	if len(jwtSecret) < MinJWTSecretLen {
-		return nil, fmt.Errorf("JWT secret must be at least %d bytes (set the JWT environment variable)", MinJWTSecretLen)
+	tokens, err := accountsapp.NewTokens(jwtSecret)
+	if err != nil {
+		return nil, fmt.Errorf("%w (set the JWT environment variable)", err)
 	}
 	templateCache, err := web.NewTemplateCache()
 	if err != nil {
@@ -59,14 +57,17 @@ func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
 	errLog := log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile)
 	infoLog := log.New(os.Stdout, "INFO:  \t", log.Ldate|log.Ltime)
 	return &Application{
-		DB:            db,
+		DB: db,
+		Accounts: &accountsapp.Service{
+			Users:     &accountsdb.Users{DB: db},
+			Tokens:    tokens,
+			Moderator: accounts.NewModerator(os.Getenv("AdminEmail")),
+		},
 		TheTicket:     &theticket.TheTicketModel{DB: db},
 		Discover:      &discover.Service{Store: &discover.Store{DB: db}, Fetcher: discover.NewFetcher(), Log: infoLog},
 		Links:         discover.NewLinkReader(),
 		Templates:     templateCache,
-		JWTSecret:     []byte(jwtSecret),
 		SecureCookies: os.Getenv("CookieSecure") != "false",
-		AdminEmail:    strings.ToLower(strings.TrimSpace(os.Getenv("AdminEmail"))),
 		InfoLogger:    infoLog,
 		ErroMessage:   errLog,
 	}, nil

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"net/mail"
 	"net/url"
 	"slices"
 	"strings"
@@ -12,36 +11,14 @@ import (
 )
 
 const (
-	minPasswordBytes = 8
-	maxPasswordBytes = 72 // bcrypt ignores everything past 72 bytes
-	maxDescription   = 5000
-	maxCapacity      = 1_000_000
-	maxPriceCents    = 10_000_000
+	maxDescription = 5000
+	maxCapacity    = 1_000_000
+	maxPriceCents  = 10_000_000
 )
 
 // EventCategories are the categories an event may be filed under. They
 // match the filter pills on the browse page.
 var EventCategories = []string{"Music", "Gospel", "Shows", "Movies", "Food", "Tech", "Business", "Arts", "Sports"}
-
-// validateSignup normalises d in place and reports the first problem.
-func validateSignup(d *dto) *apiError {
-	d.UserName = strings.TrimSpace(d.UserName)
-	d.EmailAddress = strings.ToLower(strings.TrimSpace(d.EmailAddress))
-
-	if n := utf8.RuneCountInString(d.UserName); n < 3 || n > 50 {
-		return fieldError("userName", "Username must be 3–50 characters.")
-	}
-	if addr, err := mail.ParseAddress(d.EmailAddress); err != nil || addr.Address != d.EmailAddress {
-		return fieldError("emailAddress", "Enter a valid email address.")
-	}
-	if len(d.Password) < minPasswordBytes {
-		return fieldError("password", "Password must be at least 8 characters long.")
-	}
-	if len(d.Password) > maxPasswordBytes {
-		return fieldError("password", "Password must be at most 72 bytes long.")
-	}
-	return nil
-}
 
 // eventInput is the JSON body for creating or updating an event. JSON
 // names match model.Event so clients send the same shape they receive.

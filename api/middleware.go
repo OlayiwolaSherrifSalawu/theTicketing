@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-
-	"github.com/golang-jwt/jwt/v5"
 )
 
 const ct contexK = contexK("userID")
@@ -65,20 +63,7 @@ func (a *Application) authenticate(r *http.Request) (string, bool) {
 	if raw == "" {
 		return "", false
 	}
-	token, err := jwt.Parse(raw, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, UNEXPECTED_SIGNING_METHOD
-		}
-		return a.JWTSecret, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
-	if err != nil || !token.Valid {
-		return "", false
-	}
-	userID, err := extractUserFromtoken(token)
-	if err != nil {
-		return "", false
-	}
-	return userID, true
+	return a.Accounts.Tokens.Verify(raw)
 }
 
 // unauthorized sends people using the site to the login page, with a

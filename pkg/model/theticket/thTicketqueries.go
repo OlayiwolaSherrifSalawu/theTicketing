@@ -8,6 +8,10 @@ import (
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 )
 
+type TheTicketModel struct {
+	DB *sql.DB
+}
+
 // eventColumns is the single column list every event query selects, in
 // the order scanEvent expects.
 const eventColumns = "id, artist_id, location, start_time, available_tickets, tickets_types, event_name, total_capacity, organizer_id, description, category, price_cents, image_url, visibility, invite_token, stream_url"

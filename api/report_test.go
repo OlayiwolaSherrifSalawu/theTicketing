@@ -12,21 +12,10 @@ import (
 	"testing"
 	"time"
 
+	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 	"github.com/google/uuid"
 )
-
-func TestIsAdmin(t *testing.T) {
-	app := &Application{}
-	if app.isAdmin(&model.User{}) || app.isAdmin(nil) {
-		t.Error("with no AdminEmail set, nobody is the moderator")
-	}
-	app.AdminEmail = "boss@example.com"
-	if !app.isAdmin(&model.User{EmailAddress: "boss@example.com"}) || app.isAdmin(&model.User{EmailAddress: "ada@example.com"}) {
-		t.Error("only the AdminEmail account is the moderator")
-	}
-}
 
 // TestReportLink takes a shared link through being reported, hidden, kept,
 // reported again and removed.
@@ -54,15 +43,15 @@ func TestReportLink(t *testing.T) {
 
 	newUser := func() string {
 		id := uuid.NewString()
-		u := &model.User{ID: id, UserName: "r-" + id[:8], EmailAddress: id + "@example.com", TimeStamp: time.Now(), HashPassword: "!"}
-		if err := app.TheTicket.Insert(ctx, u); err != nil {
+		u := &accounts.User{ID: id, UserName: "r-" + id[:8], EmailAddress: id + "@example.com", CreatedAt: time.Now(), PasswordHash: accounts.LockedPassword}
+		if err := app.Accounts.Users.Add(ctx, u); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = $1", id) })
 		return id
 	}
 	sharer, boss := newUser(), newUser()
-	app.AdminEmail = boss + "@example.com"
+	app.Accounts.Moderator = accounts.NewModerator(boss + "@example.com")
 	members := []string{newUser(), newUser(), newUser()}
 
 	call := func(user, method, path string, form url.Values) *httptest.ResponseRecorder {
@@ -70,7 +59,7 @@ func TestReportLink(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("Accept", "text/html")
 		if user != "" {
-			token, _ := app.generateToken(user)
+			token, _ := app.Accounts.Tokens.Issue(user)
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		rec := httptest.NewRecorder()

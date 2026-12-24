@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
 )
 
 // Members report bad shared links; the moderator keeps or removes them.
@@ -24,12 +23,6 @@ type reportForm struct {
 type moderatedRow struct {
 	discover.ModeratedLink
 	Day string
-}
-
-// isAdmin reports whether a user moderates the site: the account whose
-// email is in the AdminEmail setting. With no setting, nobody does.
-func (a *Application) isAdmin(u *model.User) bool {
-	return u != nil && a.AdminEmail != "" && u.EmailAddress == a.AdminEmail
 }
 
 func (a *Application) ReportPageHandler(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +75,7 @@ func (a *Application) reportForm(w http.ResponseWriter, r *http.Request, url str
 // RequireAdmin hides moderation pages from everyone else.
 func (a *Application) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !a.isAdmin(a.currentUser(r)) {
+		if !a.Accounts.IsModerator(a.currentUser(r)) {
 			a.notFound(w, r)
 			return
 		}
