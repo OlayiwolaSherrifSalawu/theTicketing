@@ -60,6 +60,9 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := a.pageData(r, "discover")
+	if s.Place == "" {
+		s.Place = lastPlace(r)
+	}
 	place, known := a.searchPlace(r, &s)
 	data["Search"] = &s
 	data["Known"] = known
@@ -87,8 +90,20 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	a.render(w, http.StatusOK, "discover.tmpl", data)
 }
 
-// searchPlace decides where to look: shared coordinates, then the typed
-// place, then the last one used, then the default.
+// lastPlace is where this visitor last searched, or the default.
+func lastPlace(r *http.Request) string {
+	if c, err := r.Cookie(placeCookie); err == nil {
+		if name, err := url.QueryUnescape(c.Value); err == nil {
+			if p, ok := discover.FindPlace(name); ok {
+				return p.Name
+			}
+		}
+	}
+	return defaultPlace
+}
+
+// searchPlace decides where to look: shared coordinates, then the place
+// named in s.
 func (a *Application) searchPlace(r *http.Request, s *discoverSearch) (discover.Place, bool) {
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
@@ -101,16 +116,6 @@ func (a *Application) searchPlace(r *http.Request, s *discoverSearch) (discover.
 		s.Place, s.Lat, s.Lng = place.Name, r.URL.Query().Get("lat"), r.URL.Query().Get("lng")
 		place.Lat, place.Lng = lat, lng
 		return place, true
-	}
-	if s.Place == "" {
-		s.Place = defaultPlace
-		if c, err := r.Cookie(placeCookie); err == nil {
-			if name, err := url.QueryUnescape(c.Value); err == nil {
-				if p, ok := discover.FindPlace(name); ok {
-					s.Place = p.Name
-				}
-			}
-		}
 	}
 	place, ok := discover.FindPlace(s.Place)
 	if ok {
@@ -135,7 +140,7 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 		return err
 	}
 	found, err := a.Discover.Store.Search(ctx, discover.Query{
-		Lat: place.Lat, Lng: place.Lng, RadiusKm: float64(s.Radius), City: place.City.Key,
+		Lat: place.Lat, Lng: place.Lng, RadiusKm: float64(s.Radius),
 		Text: s.Text, Category: s.Category, Free: free, From: from, To: to, Limit: maxFound,
 	})
 	if err != nil {
@@ -200,6 +205,12 @@ func newFoundCard(e discover.Event, zone *time.Location) foundCard {
 	c.Distance = "Under 1 km away"
 	if e.DistanceKm >= 1 {
 		c.Distance = fmt.Sprintf("%.0f km away", e.DistanceKm)
+	}
+	if e.Shared { // placed at the centre of its area, not at the venue
+		c.Distance = "Nearby"
+		if e.DistanceKm >= 1 {
+			c.Distance = fmt.Sprintf("About %.0f km away", e.DistanceKm)
+		}
 	}
 	return c
 }

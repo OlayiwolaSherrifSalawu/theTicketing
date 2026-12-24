@@ -102,6 +102,23 @@ func TestPlaces(t *testing.T) {
 	}
 }
 
+func TestPlacesAreConsistent(t *testing.T) {
+	seen := map[string]bool{}
+	for _, p := range Places {
+		name := strings.ToLower(p.Name)
+		if seen[name] {
+			t.Errorf("%s is listed twice", p.Name)
+		}
+		seen[name] = true
+		city, ok := FindPlace(p.City.Name)
+		if !ok {
+			t.Errorf("%s: its city %s can't be searched", p.Name, p.City.Name)
+		} else if km := DistanceKm(p.Lat, p.Lng, city.Lat, city.Lng); km > 80 {
+			t.Errorf("%s is %.0f km from %s; check its coordinates", p.Name, km, city.Name)
+		}
+	}
+}
+
 func TestGuessCategory(t *testing.T) {
 	for title, want := range map[string]string{
 		"Gospel Concert Live": "Gospel", "Lagos Tech Fest": "Tech", "Comedy Night": "Shows",

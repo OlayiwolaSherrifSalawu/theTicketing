@@ -59,9 +59,10 @@ func (s *Store) save(ctx context.Context, city string, events []Event, ok bool) 
 		}
 	}
 	if ok {
-		// Drop what has ended, and what its source stopped listing.
+		// Drop what has ended, and what its source stopped listing. Links
+		// members shared aren't in any listing, so they stay until they end.
 		if _, err := tx.ExecContext(ctx, `DELETE FROM discovered_events
-			WHERE city = $1 AND (ends_at < now() OR seen_at < now() - interval '3 days')`, city); err != nil {
+			WHERE city = $1 AND (ends_at < now() OR (submitted_by IS NULL AND seen_at < now() - interval '3 days'))`, city); err != nil {
 			return err
 		}
 	}
@@ -76,14 +77,14 @@ func (s *Store) status(ctx context.Context, city string) (Status, error) {
 	err := s.DB.QueryRowContext(ctx, `SELECT
 		COALESCE((SELECT finished_at IS NULL AND started_at > now() - $2::float8 * interval '1 second' FROM discovery_runs WHERE city = $1), false),
 		COALESCE((SELECT ok FROM discovery_runs WHERE city = $1), false)
-			OR EXISTS (SELECT 1 FROM discovered_events WHERE city = $1)`, city, runTimeout.Seconds()).Scan(&running, &have)
+			OR EXISTS (SELECT 1 FROM discovered_events WHERE city = $1 AND submitted_by IS NULL)`, city, runTimeout.Seconds()).Scan(&running, &have)
 	return Status{Loading: running && !have, Failed: !running && !have}, err
 }
 
 // Query narrows a search. Zero values mean "any".
 type Query struct {
 	Lat, Lng, RadiusKm float64
-	City               string
+	City               string // a city key; empty searches across cities
 	Text, Category     string
 	Free               *bool
 	From, To           time.Time // events happening at any point in the window
@@ -101,11 +102,11 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Event, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT * FROM (
 			SELECT url, source, city, title, venue, address, lat, lng, starts_at, ends_at, has_time,
-				image_url, category, is_free,
+				image_url, category, is_free, submitted_by IS NOT NULL,
 				2 * 6371 * asin(least(1, sqrt(power(sin(radians(lat - $1) / 2), 2)
 					+ cos(radians($1)) * cos(radians(lat)) * power(sin(radians(lng - $2) / 2), 2)))) AS km
 			FROM discovered_events
-			WHERE city = $4 AND ends_at > now()
+			WHERE ($4 = '' OR city = $4) AND ends_at > now()
 				AND ($5 = '' OR strpos(lower(title || ' ' || venue), lower($5)) > 0)
 				AND ($6 = '' OR category = $6)
 				AND ($7::boolean IS NULL OR is_free = $7)
@@ -122,7 +123,7 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Event, error) {
 	for rows.Next() {
 		var e Event
 		if err := rows.Scan(&e.URL, &e.Source, &e.City, &e.Title, &e.Venue, &e.Address, &e.Lat, &e.Lng,
-			&e.StartsAt, &e.EndsAt, &e.HasTime, &e.ImageURL, &e.Category, &e.IsFree, &e.DistanceKm); err != nil {
+			&e.StartsAt, &e.EndsAt, &e.HasTime, &e.ImageURL, &e.Category, &e.IsFree, &e.Shared, &e.DistanceKm); err != nil {
 			return nil, err
 		}
 		events = append(events, e)
