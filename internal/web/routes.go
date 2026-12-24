@@ -41,6 +41,8 @@ func (a *Application) Routes() http.Handler {
 	// "{$}" matches exactly "/" (not a subtree) so it doesn't swallow
 	// every unmatched path as the homepage.
 	mux.HandleFunc("GET /{$}", a.HomePageHandler)
+	mux.HandleFunc("GET /terms", a.TermsPageHandler)
+	mux.HandleFunc("GET /privacy", a.PrivacyPageHandler)
 	mux.Handle("GET /dashboard", auth(a.BrowsePageHandler))
 	mux.HandleFunc("GET /discover", a.DiscoverHandler)
 	mux.Handle("GET /discover/add", auth(a.AddLinkPageHandler))

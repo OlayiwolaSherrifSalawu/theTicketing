@@ -20,6 +20,9 @@ services:
       # Moderator's account email. Set it in the dashboard, after signing up.
       - key: AdminEmail
         sync: false
+      # Shown on the public terms and privacy pages. Set it in the dashboard.
+      - key: ContactEmail
+        sync: false
       - key: Host
         fromDatabase:
           name: theticketing-db

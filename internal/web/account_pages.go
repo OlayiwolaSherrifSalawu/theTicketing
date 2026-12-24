@@ -7,7 +7,7 @@ import (
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 )
 
-// The sign-up and login pages. Their forms post JSON, like API clients do.
+// The sign-up and login pages, and the terms people agree to. Their forms post JSON, like API clients do.
 
 func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
@@ -18,23 +18,26 @@ func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	a.render(w, http.StatusOK, "login.tmpl", map[string]any{"Next": next})
 }
 
-// LoginFormHandler logs in and sends the browser on to next. Every failure
-// shows the same message, so it can't be used to find out who has an account.
+// LoginFormHandler logs in and sends the browser on to next. A wrong password
+// and an unknown email show the same message, so it can't be used to find out
+// who has an account.
 func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		dto
 		Next string `json:"next"`
 	}
-	status, token := http.StatusBadRequest, ""
+	status, message, token := http.StatusBadRequest, "Incorrect email or password.", ""
 	err := decodeJSON(w, r, &input, authBodyLimit)
 	next := safeNext(input.Next)
 	if err == nil {
 		if token, err = a.Accounts.LogIn(r.Context(), input.EmailAddress, input.Password); err != nil {
-			status = a.formFault(err)
+			if status = a.formFault(w, err); status == http.StatusInternalServerError {
+				message = "We couldn't log you in because of a problem on our side. Please try again in a few minutes."
+			}
 		}
 	}
 	if err != nil {
-		data := map[string]any{"Email": input.EmailAddress, "Error": "Incorrect email or password.", "Next": next}
+		data := map[string]any{"Email": input.EmailAddress, "Error": message, "Next": next}
 		if err := a.Templates.RenderPartial(w, status, "login.tmpl", "login_form", data); err != nil {
 			a.serverError(w, err)
 		}
@@ -63,7 +66,7 @@ func (a *Application) SignupFormHandler(w http.ResponseWriter, r *http.Request) 
 		if _, err = a.Accounts.SignUp(r.Context(), accounts.SignUp(input)); err != nil {
 			var ok bool
 			if status, fault, ok = clientFault(err); !ok {
-				status = a.formFault(err)
+				status = a.formFault(w, err)
 				fault = fieldError("", "Something went wrong creating your account. Please try again.")
 			}
 		}
@@ -84,13 +87,28 @@ func (a *Application) SignupFormHandler(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusOK)
 }
 
-// formFault is the status for a failed form, logging the cause when the
-// fault is ours.
-func (a *Application) formFault(err error) int {
+// formFault is the status for a failed form. When the fault is ours it logs
+// the cause, and marks the reply so the page shows it despite the 500.
+func (a *Application) formFault(w http.ResponseWriter, err error) int {
 	status, _, ok := clientFault(err)
 	if !ok {
 		a.logError(err)
+		w.Header().Set("X-Form-Error", "true")
 		return http.StatusInternalServerError
 	}
 	return status
+}
+
+func (a *Application) TermsPageHandler(w http.ResponseWriter, r *http.Request) {
+	a.policyPage(w, r, "terms.tmpl")
+}
+
+func (a *Application) PrivacyPageHandler(w http.ResponseWriter, r *http.Request) {
+	a.policyPage(w, r, "privacy.tmpl")
+}
+
+func (a *Application) policyPage(w http.ResponseWriter, r *http.Request, page string) {
+	data := a.pageData(r, "")
+	data["Contact"] = a.ContactEmail
+	a.render(w, http.StatusOK, page, data)
 }

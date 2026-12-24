@@ -28,6 +28,12 @@
       });
     });
 
+    // htmx drops 5xx replies. The ones marked X-Form-Error are a form with a
+    // message in it, so show those.
+    document.addEventListener("htmx:beforeSwap", function (e) {
+      if (e.detail.xhr.getResponseHeader("X-Form-Error")) e.detail.shouldSwap = true;
+    });
+
     // Dates arrive from the server in UTC. Show them in the viewer's own
     // timezone, and send that timezone with forms that take a date. Runs on
     // page load and on every fragment htmx swaps in.
@@ -44,6 +50,12 @@
         var kind = el.getAttribute("data-local");
         if (kind === "date") {
           el.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+        } else if (kind === "day") {
+          el.textContent = d.getDate();
+        } else if (kind === "month" || kind === "month-short") {
+          el.textContent = d.toLocaleDateString("en", { month: kind === "month" ? "long" : "short" });
+        } else if (kind === "weekday") {
+          el.textContent = d.toLocaleDateString("en", { weekday: "long" });
         } else if (kind === "time") {
           el.textContent = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
         }
