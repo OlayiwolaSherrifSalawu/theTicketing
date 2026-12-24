@@ -1,7 +1,14 @@
+// Command cmd runs the site.
 package main
 
-import "github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
+import (
+	"log"
+
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/server"
+)
 
 func main() {
-	api.Run()
+	if err := server.Run(); err != nil {
+		log.Fatal("ERROR: ", err)
+	}
 }

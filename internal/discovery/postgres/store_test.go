@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
 	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/postgres"
@@ -32,8 +32,7 @@ func TestRefreshAndSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	api.MigrationsSource = "file://../../../database"
-	if err := api.RunDBMigration(db); err != nil {
+	if err := database.Migrate(db, "../../../database"); err != nil {
 		t.Fatal(err)
 	}
 	clear := func() {

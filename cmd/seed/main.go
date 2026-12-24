@@ -8,35 +8,28 @@ import (
 	"log"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/data"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/seed"
 )
 
 func main() {
-	source := flag.String("source", api.GroupieAPI, "index URL of the artist dataset")
+	source := flag.String("source", seed.GroupieAPI, "index URL of the artist dataset")
 	envFile := flag.String("env", "config.env", "optional env file with database settings")
 	flag.Parse()
 
-	conn, err := api.CreateConnection(*envFile)
-	if err != nil {
-		log.Fatal(err)
-	}
-	db, err := api.OpenDb(conn)
+	db, err := database.Open(*envFile)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
-	if err := api.RunDBMigration(db); err != nil {
-		log.Fatal(err)
-	}
 
-	dataset, err := api.Fetcher(*source)
+	dataset, err := seed.Fetch(*source)
 	if err != nil {
 		log.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	artists, events, err := data.SaveData(ctx, db, dataset)
+	artists, events, err := seed.Save(ctx, db, dataset)
 	if err != nil {
 		log.Fatal(err)
 	}
