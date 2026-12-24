@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
 )
 
@@ -40,7 +41,7 @@ type sharedRow struct {
 }
 
 func newLinkForm(v linkFormValues, details bool) linkForm {
-	return linkForm{Details: details, Values: v, Errors: map[string]string{}, Places: discover.Places, Categories: EventCategories}
+	return linkForm{Details: details, Values: v, Errors: map[string]string{}, Places: discover.Places, Categories: ticketing.Categories}
 }
 
 func (a *Application) AddLinkPageHandler(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +209,7 @@ func (v linkFormValues) toEvent(now time.Time) (discover.Event, *apiError) {
 	case end.After(now.AddDate(maxLinkAhead, 0, 0)):
 		return e, fieldError("date", "Events can be at most two years ahead.")
 	}
-	if !slices.Contains(EventCategories, v.Category) {
+	if !slices.Contains(ticketing.Categories, v.Category) {
 		return e, fieldError("category", "Choose a category.")
 	}
 	var free *bool

@@ -1,4 +1,4 @@
-package theticket_test
+package postgres_test
 
 import (
 	"context"
@@ -12,13 +12,19 @@ import (
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
 	"github.com/google/uuid"
 )
 
+type store struct {
+	DB       *sql.DB
+	events   ticketing.Events
+	bookings ticketing.Bookings
+}
+
 // openStore connects to TEST_DATABASE_URL and migrates it, or skips.
-func openStore(t *testing.T) *theticket.TheTicketModel {
+func openStore(t *testing.T) store {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -33,10 +39,10 @@ func openStore(t *testing.T) *theticket.TheTicketModel {
 	if err := api.RunDBMigration(db); err != nil {
 		t.Fatal(err)
 	}
-	return &theticket.TheTicketModel{DB: db}
+	return store{db, &postgres.Events{DB: db}, &postgres.Bookings{DB: db}}
 }
 
-func newUser(t *testing.T, s *theticket.TheTicketModel) *accounts.User {
+func newUser(t *testing.T, s store) *accounts.User {
 	t.Helper()
 	id := uuid.NewString()
 	u := &accounts.User{ID: id, UserName: "u-" + id[:8], EmailAddress: id + "@example.com", CreatedAt: time.Now(), PasswordHash: accounts.LockedPassword}
@@ -47,14 +53,14 @@ func newUser(t *testing.T, s *theticket.TheTicketModel) *accounts.User {
 	return u
 }
 
-func newEvent(t *testing.T, s *theticket.TheTicketModel, owner *accounts.User, capacity, available int, start time.Time) *model.Event {
+func newEvent(t *testing.T, s store, owner *accounts.User, capacity, available int, start time.Time) *ticketing.Event {
 	t.Helper()
-	e := &model.Event{
+	e := &ticketing.Event{
 		EventName: "Test " + uuid.NewString()[:8], Location: "Lagos", StartTime: start,
 		TotalCapacity: capacity, AvailableTickets: available, TicketsTypes: "GA",
 		Category: "Music", PriceCents: 1500, OrganizerId: &owner.ID,
 	}
-	if err := s.InsertT(context.Background(), e); err != nil {
+	if err := s.events.Add(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.DB.Exec("DELETE FROM events WHERE id = $1", e.Id) })
@@ -67,68 +73,68 @@ func TestEventOwnership(t *testing.T) {
 	owner, other := newUser(t, s), newUser(t, s)
 	e := newEvent(t, s, owner, 100, 100, time.Now().Add(24*time.Hour))
 
-	got, err := s.GetEventByID(ctx, e.Id)
+	got, err := s.events.ByID(ctx, e.Id)
 	if err != nil || got.EventName != e.EventName || got.OrganizerId == nil || *got.OrganizerId != owner.ID {
-		t.Fatalf("GetEventByID = %+v, %v", got, err)
+		t.Fatalf("ByID = %+v, %v", got, err)
 	}
-	mine, err := s.GetEventsByOrganizer(ctx, owner.ID)
+	mine, err := s.events.ByOrganizer(ctx, owner.ID)
 	if err != nil || len(mine) != 1 || mine[0].Id != e.Id {
-		t.Errorf("GetEventsByOrganizer = %v, %v", mine, err)
+		t.Errorf("ByOrganizer = %v, %v", mine, err)
 	}
 
 	edit := *e
 	edit.EventName = "Renamed"
-	if _, err := s.UpdateEvent(ctx, &edit, other.ID); !errors.Is(err, theticket.ErrForbidden) {
+	if _, err := s.events.Update(ctx, &edit, other.ID); !errors.Is(err, ticketing.ErrForbidden) {
 		t.Errorf("update by non-owner: %v", err)
 	}
 	missing := edit
 	missing.Id = uuid.NewString()
-	if _, err := s.UpdateEvent(ctx, &missing, owner.ID); !errors.Is(err, theticket.ErrNotFound) {
+	if _, err := s.events.Update(ctx, &missing, owner.ID); !errors.Is(err, ticketing.ErrNotFound) {
 		t.Errorf("update missing: %v", err)
 	}
 
 	// Sell 30, then capacity changes must keep those 30 sold.
 	for range 3 {
-		if _, err := s.BookTickets(ctx, e.Id, other.ID, 10); err != nil {
+		if _, err := s.bookings.Book(ctx, e.Id, other.ID, 10); err != nil {
 			t.Fatal(err)
 		}
 	}
 	edit.TotalCapacity = 50
-	updated, err := s.UpdateEvent(ctx, &edit, owner.ID)
+	updated, err := s.events.Update(ctx, &edit, owner.ID)
 	if err != nil || updated.EventName != "Renamed" || updated.AvailableTickets != 20 {
 		t.Errorf("update = %+v, %v; want renamed with 20 available", updated, err)
 	}
 	edit.TotalCapacity = 29
-	if _, err := s.UpdateEvent(ctx, &edit, owner.ID); !errors.Is(err, theticket.ErrCapacityTooLow) {
+	if _, err := s.events.Update(ctx, &edit, owner.ID); !errors.Is(err, ticketing.ErrCapacityTooLow) {
 		t.Errorf("capacity below sold: %v", err)
 	}
 
-	if err := s.DeleteEvent(ctx, e.Id, other.ID); !errors.Is(err, theticket.ErrForbidden) {
+	if err := s.events.Delete(ctx, e.Id, other.ID); !errors.Is(err, ticketing.ErrForbidden) {
 		t.Errorf("delete by non-owner: %v", err)
 	}
-	if err := s.DeleteEvent(ctx, e.Id, owner.ID); err != nil {
+	if err := s.events.Delete(ctx, e.Id, owner.ID); err != nil {
 		t.Errorf("delete: %v", err)
 	}
-	if _, err := s.GetEventByID(ctx, e.Id); !errors.Is(err, theticket.ErrNotFound) {
+	if _, err := s.events.ByID(ctx, e.Id); !errors.Is(err, ticketing.ErrNotFound) {
 		t.Errorf("after delete: %v", err)
 	}
 }
 
-func TestGetAllEventsFilters(t *testing.T) {
+func TestListFilters(t *testing.T) {
 	s := openStore(t)
 	ctx := context.Background()
 	owner := newUser(t, s)
 	e := newEvent(t, s, owner, 10, 10, time.Now().Add(time.Hour))
 
-	got, err := s.GetAllEvents(ctx, theticket.EventFilter{Name: e.EventName[5:], Category: "music"})
+	got, err := s.events.List(ctx, ticketing.Filter{Name: e.EventName[5:], Category: "music"})
 	if err != nil || len(got) != 1 || got[0].Id != e.Id {
 		t.Errorf("filtered = %v, %v", got, err)
 	}
-	got, err = s.GetAllEvents(ctx, theticket.EventFilter{Name: e.EventName, Category: "Tech"})
+	got, err = s.events.List(ctx, ticketing.Filter{Name: e.EventName, Category: "Tech"})
 	if err != nil || len(got) != 0 {
 		t.Errorf("wrong category matched: %v, %v", got, err)
 	}
-	got, err = s.GetAllEvents(ctx, theticket.EventFilter{Name: e.EventName, Offset: 1})
+	got, err = s.events.List(ctx, ticketing.Filter{Name: e.EventName, Offset: 1})
 	if err != nil || len(got) != 0 {
 		t.Errorf("offset past only result: %v, %v", got, err)
 	}
@@ -151,13 +157,13 @@ func TestConcurrentBookingNeverOversells(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := s.BookTickets(ctx, e.Id, b.ID, 1)
+			_, err := s.bookings.Book(ctx, e.Id, b.ID, 1)
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
 			case err == nil:
 				booked++
-			case errors.Is(err, theticket.ErrSoldOut):
+			case errors.Is(err, ticketing.ErrSoldOut):
 				soldOut++
 			default:
 				t.Errorf("unexpected error: %v", err)
@@ -169,7 +175,7 @@ func TestConcurrentBookingNeverOversells(t *testing.T) {
 	if booked != 10 || soldOut != 10 {
 		t.Errorf("booked %d, sold out %d; want 10 and 10", booked, soldOut)
 	}
-	got, err := s.GetEventByID(ctx, e.Id)
+	got, err := s.events.ByID(ctx, e.Id)
 	if err != nil || got.AvailableTickets != 0 {
 		t.Errorf("available = %d, %v; want 0", got.AvailableTickets, err)
 	}
@@ -181,36 +187,36 @@ func TestBookAndCancel(t *testing.T) {
 	owner, buyer, stranger := newUser(t, s), newUser(t, s), newUser(t, s)
 	e := newEvent(t, s, owner, 5, 5, time.Now().Add(24*time.Hour))
 
-	ticket, err := s.BookTickets(ctx, e.Id, buyer.ID, 3)
+	ticket, err := s.bookings.Book(ctx, e.Id, buyer.ID, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ticket.TotalCents != 4500 || ticket.Status != model.TicketConfirmed ||
+	if ticket.TotalCents != 4500 || ticket.Status != ticketing.Confirmed ||
 		ticket.EventName != e.EventName || ticket.Location != e.Location || ticket.StartTime.Sub(e.StartTime).Abs() > time.Millisecond {
 		t.Errorf("ticket = %+v", ticket)
 	}
-	if _, err := s.BookTickets(ctx, e.Id, buyer.ID, 3); !errors.Is(err, theticket.ErrSoldOut) {
+	if _, err := s.bookings.Book(ctx, e.Id, buyer.ID, 3); !errors.Is(err, ticketing.ErrSoldOut) {
 		t.Errorf("over-book: %v", err)
 	}
-	if _, err := s.BookTickets(ctx, uuid.NewString(), buyer.ID, 1); !errors.Is(err, theticket.ErrNotFound) {
+	if _, err := s.bookings.Book(ctx, uuid.NewString(), buyer.ID, 1); !errors.Is(err, ticketing.ErrNotFound) {
 		t.Errorf("unknown event: %v", err)
 	}
 
-	mine, err := s.GetTicketsByUser(ctx, buyer.ID)
+	mine, err := s.bookings.ByUser(ctx, buyer.ID)
 	if err != nil || len(mine) != 1 || mine[0].EventName != e.EventName {
-		t.Errorf("GetTicketsByUser = %+v, %v", mine, err)
+		t.Errorf("ByUser = %+v, %v", mine, err)
 	}
 
-	if err := s.CancelTicket(ctx, ticket.Id, stranger.ID); !errors.Is(err, theticket.ErrNotFound) {
+	if err := s.bookings.Cancel(ctx, ticket.Id, stranger.ID); !errors.Is(err, ticketing.ErrNotFound) {
 		t.Errorf("cancel by stranger: %v", err)
 	}
-	if err := s.CancelTicket(ctx, ticket.Id, buyer.ID); err != nil {
+	if err := s.bookings.Cancel(ctx, ticket.Id, buyer.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CancelTicket(ctx, ticket.Id, buyer.ID); !errors.Is(err, theticket.ErrAlreadyCancelled) {
+	if err := s.bookings.Cancel(ctx, ticket.Id, buyer.ID); !errors.Is(err, ticketing.ErrAlreadyCancelled) {
 		t.Errorf("double cancel: %v", err)
 	}
-	got, _ := s.GetEventByID(ctx, e.Id)
+	got, _ := s.events.ByID(ctx, e.Id)
 	if got.AvailableTickets != 5 {
 		t.Errorf("available after cancel = %d, want 5", got.AvailableTickets)
 	}
@@ -221,20 +227,20 @@ func TestStartedEventsAreLocked(t *testing.T) {
 	ctx := context.Background()
 	owner, buyer := newUser(t, s), newUser(t, s)
 	e := newEvent(t, s, owner, 5, 5, time.Now().Add(24*time.Hour))
-	ticket, err := s.BookTickets(ctx, e.Id, buyer.ID, 1)
+	ticket, err := s.bookings.Book(ctx, e.Id, buyer.ID, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.DB.Exec("UPDATE events SET start_time = now() - interval '1 hour' WHERE id = $1", e.Id)
 
-	if _, err := s.BookTickets(ctx, e.Id, buyer.ID, 1); !errors.Is(err, theticket.ErrEventStarted) {
+	if _, err := s.bookings.Book(ctx, e.Id, buyer.ID, 1); !errors.Is(err, ticketing.ErrEventStarted) {
 		t.Errorf("book started event: %v", err)
 	}
-	if err := s.CancelTicket(ctx, ticket.Id, buyer.ID); !errors.Is(err, theticket.ErrEventStarted) {
+	if err := s.bookings.Cancel(ctx, ticket.Id, buyer.ID); !errors.Is(err, ticketing.ErrEventStarted) {
 		t.Errorf("cancel started event: %v", err)
 	}
-	mine, _ := s.GetTicketsByUser(ctx, buyer.ID)
-	if len(mine) != 1 || mine[0].Status != model.TicketConfirmed {
+	mine, _ := s.bookings.ByUser(ctx, buyer.ID)
+	if len(mine) != 1 || mine[0].Status != ticketing.Confirmed {
 		t.Errorf("failed cancel must roll back: %+v", mine)
 	}
 }

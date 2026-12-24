@@ -12,9 +12,9 @@ import (
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/api"
 	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
+	ticketingdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/data"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 )
 
 // openTestDB connects to TEST_DATABASE_URL and migrates it, or skips.
@@ -93,14 +93,14 @@ func TestSeedDemoTopsUpUpcomingEvents(t *testing.T) {
 	t.Cleanup(removeDemo)
 
 	users := &accountsdb.Users{DB: db}
-	store := &theticket.TheTicketModel{DB: db}
+	events := &ticketingdb.Events{DB: db}
 	ctx := context.Background()
 	now := time.Now()
 
-	if n, err := data.SeedDemo(ctx, users, store, now); err != nil || n != len(names) {
+	if n, err := data.SeedDemo(ctx, users, events, now); err != nil || n != len(names) {
 		t.Fatalf("first run published %d, %v; want %d", n, err, len(names))
 	}
-	if n, err := data.SeedDemo(ctx, users, store, now); err != nil || n != 0 {
+	if n, err := data.SeedDemo(ctx, users, events, now); err != nil || n != 0 {
 		t.Fatalf("second run published %d, %v; want 0", n, err)
 	}
 
@@ -110,7 +110,7 @@ func TestSeedDemoTopsUpUpcomingEvents(t *testing.T) {
 		names[0], data.DemoOrganizerEmail); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := data.SeedDemo(ctx, users, store, now); err != nil || n != 1 {
+	if n, err := data.SeedDemo(ctx, users, events, now); err != nil || n != 1 {
 		t.Fatalf("after one event passed, published %d, %v; want 1", n, err)
 	}
 

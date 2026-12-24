@@ -3,15 +3,13 @@ package api
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 )
 
 // landingCards is how many events the landing page lists under the hero.
@@ -20,9 +18,7 @@ const landingCards = 3
 // HomePageHandler renders the landing page: the soonest event still on
 // sale as the hero ticket, and the few after it.
 func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	events, err := a.TheTicket.GetAllEvents(ctx, theticket.EventFilter{Upcoming: true})
+	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true})
 	if err != nil {
 		a.serverError(w, err)
 		return
@@ -31,17 +27,17 @@ func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
 	data := a.pageData(r, "")
 	data["Next"] = next
 	data["Events"] = buildEventCards(rest)
-	data["Categories"] = EventCategories
+	data["Categories"] = ticketing.Categories
 	a.render(w, http.StatusOK, "landing.tmpl", data)
 }
 
 // splitLanding picks the first event with seats left for the hero and up
 // to landingCards of the others. The hero is nil when none has seats.
-func splitLanding(events []*model.Event) (*EventCard, []*model.Event) {
+func splitLanding(events []*ticketing.Event) (*EventCard, []*ticketing.Event) {
 	var next *EventCard
-	rest := []*model.Event{}
+	rest := []*ticketing.Event{}
 	for _, e := range events {
-		if next == nil && e.AvailableTickets > 0 {
+		if next == nil && !e.SoldOut() {
 			card := buildEventCard(e)
 			next = &card
 		} else if len(rest) < landingCards {
@@ -75,8 +71,8 @@ func (a *Application) BrowsePageHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	data["Query"] = r.URL.Query().Get("eventName")
 	data["Location"] = r.URL.Query().Get("location")
-	data["Category"] = data["Filter"].(theticket.EventFilter).Category
-	data["Categories"] = EventCategories
+	data["Category"] = data["Filter"].(ticketing.Filter).Category
+	data["Categories"] = ticketing.Categories
 	a.render(w, http.StatusOK, "browse.tmpl", data)
 }
 
@@ -99,10 +95,10 @@ func (a *Application) EventsPartialHandler(w http.ResponseWriter, r *http.Reques
 func (a *Application) browseData(r *http.Request) (map[string]any, error) {
 	filter, verr := eventFilters(r)
 	if verr != nil {
-		filter = theticket.EventFilter{Name: filter.Name, Location: filter.Location, Category: filter.Category, Limit: theticket.DefaultPageSize}
+		filter = ticketing.Filter{Name: filter.Name, Location: filter.Location, Category: filter.Category, Limit: ticketing.DefaultPageSize}
 	}
 	filter.Upcoming = true
-	events, err := a.TheTicket.GetAllEvents(r.Context(), filter)
+	events, err := a.Ticketing.List(r.Context(), filter)
 	if err != nil {
 		return nil, err
 	}

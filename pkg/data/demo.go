@@ -6,8 +6,7 @@ import (
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/google/uuid"
 )
 
@@ -55,12 +54,12 @@ var demoEvents = []demoEvent{
 // event that doesn't already have an upcoming copy, dated relative to now.
 // Calling it on every start is safe, and it tops the set back up as old
 // sample events pass. It returns how many events it published.
-func SeedDemo(ctx context.Context, users accounts.Users, store *theticket.TheTicketModel, now time.Time) (int, error) {
+func SeedDemo(ctx context.Context, users accounts.Users, events ticketing.Events, now time.Time) (int, error) {
 	organizer, err := demoOrganizer(ctx, users, now)
 	if err != nil {
 		return 0, err
 	}
-	existing, err := store.GetEventsByOrganizer(ctx, organizer.ID)
+	existing, err := events.ByOrganizer(ctx, organizer.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -77,7 +76,7 @@ func SeedDemo(ctx context.Context, users accounts.Users, store *theticket.TheTic
 		if upcoming[d.name] {
 			continue
 		}
-		e := &model.Event{
+		e := &ticketing.Event{
 			EventName:        d.name,
 			Category:         d.category,
 			Location:         d.location,
@@ -89,7 +88,7 @@ func SeedDemo(ctx context.Context, users accounts.Users, store *theticket.TheTic
 			PriceCents:       d.priceCents,
 			OrganizerId:      &organizer.ID,
 		}
-		if err := store.InsertT(ctx, e); err != nil {
+		if err := events.Add(ctx, e); err != nil {
 			return published, err
 		}
 		published++

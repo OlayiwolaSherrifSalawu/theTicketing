@@ -9,7 +9,7 @@ import (
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 )
 
 func TestParsePriceCents(t *testing.T) {
@@ -84,15 +84,15 @@ func TestTemplatesRender(t *testing.T) {
 	user := &accounts.User{ID: "u1", UserName: "ada"}
 	owner := "u1"
 	future := time.Now().Add(48 * time.Hour)
-	event := &model.Event{Id: "e1", EventName: "Jazz <Night>", Location: "Lagos", StartTime: future,
+	event := &ticketing.Event{Id: "e1", EventName: "Jazz <Night>", Location: "Lagos", StartTime: future,
 		TotalCapacity: 50, AvailableTickets: 12, PriceCents: 2500, Category: "Music", TicketsTypes: "GA",
 		Description: "Line one\nLine two", OrganizerId: &owner}
 	past := *event
 	past.StartTime = time.Now().Add(-time.Hour)
-	ticket := &model.Ticket{Id: "t1", EventId: "e1", Quantity: 2, TotalCents: 5000, Status: model.TicketConfirmed,
+	ticket := &ticketing.Ticket{Id: "t1", EventId: "e1", Quantity: 2, TotalCents: 5000, Status: ticketing.Confirmed,
 		EventName: "Jazz <Night>", StartTime: future, Location: "Lagos"}
 	cancelled := *ticket
-	cancelled.Status = model.TicketCancelled
+	cancelled.Status = ticketing.Cancelled
 
 	base := func(u *accounts.User) map[string]any {
 		return map[string]any{"User": u, "Active": "browse", "Year": 2030, "Flash": "Saved."}
@@ -104,8 +104,8 @@ func TestTemplatesRender(t *testing.T) {
 		return m
 	}
 	grid := func(m map[string]any) map[string]any {
-		return with(m, "Events", buildEventCards([]*model.Event{event}), "Page", 1, "NextURL", "/events-partial?page=2",
-			"Filtered", false, "Query", "", "Location", "", "Category", "Music", "Categories", EventCategories)
+		return with(m, "Events", buildEventCards([]*ticketing.Event{event}), "Page", 1, "NextURL", "/events-partial?page=2",
+			"Filtered", false, "Query", "", "Location", "", "Category", "Music", "Categories", ticketing.Categories)
 	}
 	card := buildEventCard(event)
 	form := newEventForm()
@@ -116,8 +116,8 @@ func TestTemplatesRender(t *testing.T) {
 		data map[string]any
 		want []string
 	}{
-		{"landing.tmpl", with(base(nil), "Next", &card, "Events", buildEventCards([]*model.Event{event}), "Categories", EventCategories), []string{"Next up", `href="/event/e1"`, "Coming up", `href="/events?category=Music"`, `action="/events"`}},
-		{"landing.tmpl", with(base(nil), "Next", (*EventCard)(nil), "Events", []EventCard{}, "Categories", EventCategories), []string{"Hosting an event", `href="/event/new"`}},
+		{"landing.tmpl", with(base(nil), "Next", &card, "Events", buildEventCards([]*ticketing.Event{event}), "Categories", ticketing.Categories), []string{"Next up", `href="/event/e1"`, "Coming up", `href="/events?category=Music"`, `action="/events"`}},
+		{"landing.tmpl", with(base(nil), "Next", (*EventCard)(nil), "Events", []EventCard{}, "Categories", ticketing.Categories), []string{"Hosting an event", `href="/event/new"`}},
 		{"browse.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
 		{"browse.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
 		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
@@ -200,10 +200,10 @@ func TestUnauthorizedPageRequests(t *testing.T) {
 }
 
 func TestSplitLanding(t *testing.T) {
-	ev := func(name string, seats int) *model.Event {
-		return &model.Event{Id: name, EventName: name, AvailableTickets: seats, TotalCapacity: 10}
+	ev := func(name string, seats int) *ticketing.Event {
+		return &ticketing.Event{Id: name, EventName: name, AvailableTickets: seats, TotalCapacity: 10}
 	}
-	next, rest := splitLanding([]*model.Event{ev("soldout", 0), ev("a", 5), ev("b", 5), ev("c", 5), ev("d", 5)})
+	next, rest := splitLanding([]*ticketing.Event{ev("soldout", 0), ev("a", 5), ev("b", 5), ev("c", 5), ev("d", 5)})
 	if next == nil || next.Name != "a" {
 		t.Fatalf("hero = %+v, want the first event with seats", next)
 	}
