@@ -41,6 +41,7 @@ func (a *Application) routers() http.Handler {
 	// every unmatched path as the homepage.
 	mux.HandleFunc("GET /{$}", a.HomePageHandler)
 	mux.Handle("GET /dashboard", auth(a.BrowsePageHandler))
+	mux.HandleFunc("GET /discover", a.DiscoverHandler)
 	mux.HandleFunc("GET /events-partial", a.EventsPartialHandler)
 
 	// Event and ticket pages. Singular /event/... keeps them apart from
@@ -53,6 +54,7 @@ func (a *Application) routers() http.Handler {
 	mux.Handle("GET /event/{id}/edit", auth(a.EditEventPageHandler))
 	mux.Handle("POST /event/{id}/edit", auth(a.UpdateEventFormHandler))
 	mux.Handle("POST /event/{id}/delete", auth(a.DeleteEventFormHandler))
+	mux.Handle("POST /event/{id}/invite/reset", auth(a.ResetInviteHandler))
 	mux.Handle("GET /my/events", auth(a.MyEventsPageHandler))
 	mux.Handle("GET /my/tickets", auth(a.MyTicketsPageHandler))
 	mux.Handle("POST /tickets/{id}/cancel", auth(a.CancelTicketFormHandler))

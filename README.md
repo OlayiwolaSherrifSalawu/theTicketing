@@ -17,6 +17,9 @@ The backend is a JSON API built on the standard library's `net/http` router and 
   - Anyone can browse events, search by name or location, filter by category and page through results.
   - Logged-in users can publish events.
   - Only the organizer can edit or delete an event.
+- **Private events:** hidden from every listing. Only the organizer, people with the invite link and ticket holders can open or book one. The link can be replaced at any time.
+- **Livestreams:** an event can carry a link to its stream.
+- **Near you:** finds events around a place or the visitor's location, filtered by category, price, date and distance. It combines events published here with listings from Eventbrite and Luma, which link back to the original.
 - **Ticket booking:**
   - Book 1–10 seats per order.
   - View your bookings.
@@ -146,6 +149,9 @@ flowchart LR
 - **One set of rules for the API and the pages.** The login and signup forms call the JSON handlers through a small response recorder. The event and booking pages call the store directly, but go through the same validation (`eventInput.toEvent`) and the same sentinel errors as the API, so a rule changes in one place.
 - **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
 
+- **Discovery never makes a visitor wait on another site.** Listings are read in the background, at most every 12 hours per city, and searches run against the database. The fetcher reads only the schema.org data in public listing pages, sends four spaced-out requests per city, and stops asking a source the first time it refuses. X and Instagram disallow automated access, so the page links to a search there instead.
+- **Location stays private.** Coordinates are rounded to about 1 km in the browser, matched against a built-in list of places, and kept out of the logs, as are invite tokens.
+
 ### Data model
 
 ```mermaid
@@ -253,7 +259,7 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 |---|---|
 | `eventName` | case-insensitive substring match |
 | `location` | case-insensitive substring match |
-| `category` | exact match, ignoring case: `Music`, `Tech`, `Arts`, `Sports`, `Food` |
+| `category` | exact match, ignoring case: `Music`, `Gospel`, `Shows`, `Movies`, `Food`, `Tech`, `Business`, `Arts`, `Sports` |
 | `page` | 1-based page number |
 | `limit` | page size, 1–100 (default 20) |
 | `upcoming` | `true` hides events that have already started |
@@ -279,6 +285,8 @@ Results are ordered by start time.
 | Field | Rules |
 |---|---|
 | `eventName`, `location` | required, at most 255 characters |
+| `visibility` | `public` (default) or `private`. Left out of an update, it stays as it was. Add `?invite=<token>` to read or book a private event |
+| `streamUrl` | optional http(s) link |
 | `date` | required, must be in the future |
 | `totalCapacity` | 1 – 1,000,000 |
 | `availableTickets` | optional, 0 – `totalCapacity`, default `totalCapacity`. Only used on create: on update, availability follows capacity changes |
@@ -341,6 +349,8 @@ curl -s -b jar $API/me/tickets
 | `GET`/`POST /event/new` 🔒 | Create an event, with field errors shown inline |
 | `GET`/`POST /event/{id}/edit` 🔒 | Edit your event (404 for anyone else) |
 | `POST /event/{id}/delete` 🔒 | Delete your event after a confirmation |
+| `GET /discover` | Events near a place: `place` or `lat`+`lng`, `km`, `q`, `category`, `price`, `when` |
+| `POST /event/{id}/invite/reset` 🔒 | Replace a private event's invite link |
 | `GET /my/events` 🔒 | Events you organize, with tickets sold |
 | `GET /my/tickets` 🔒 | Your bookings |
 | `POST /tickets/{id}/cancel` 🔒 | Cancel a booking in place |
@@ -383,6 +393,7 @@ render.yaml           Render Blueprint: web service and Postgres
 api/                  HTTP layer: routes, middleware, handlers, validation, errors, dataset fetcher
 pkg/model/            domain types (User, Event, Ticket, Artist)
 pkg/model/theticket/  PostgreSQL store: queries, transactions, sentinel errors
+pkg/discover/         finds events on other sites: fetching, parsing, places, search
 pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets

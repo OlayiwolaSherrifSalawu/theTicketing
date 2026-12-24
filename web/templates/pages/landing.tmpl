@@ -17,7 +17,9 @@
         <button type="submit" class="rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Search</button>
       </form>
 
-      <ul class="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium" aria-label="Browse by category">
+      <p class="mt-5"><a href="/discover" class="font-semibold text-brand-600 hover:text-brand-700">See what's on near you →</a></p>
+
+      <ul class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium" aria-label="Browse by category">
         {{range .Categories}}<li><a href="/events?category={{.}}" class="text-ink-soft underline decoration-brand-500/40 underline-offset-4 hover:text-brand-600">{{.}}</a></li>{{end}}
       </ul>
     </div>

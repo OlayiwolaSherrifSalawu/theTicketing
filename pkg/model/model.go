@@ -28,7 +28,19 @@ type Event struct {
 	Category         string    `json:"category"`
 	PriceCents       int       `json:"priceCents"`
 	ImageURL         string    `json:"imageUrl"`
+	Visibility       string    `json:"visibility"`
+	StreamURL        string    `json:"streamUrl"`
+	// InviteToken unlocks a private event. Handlers clear it before
+	// sending the event to anyone but its organizer.
+	InviteToken string `json:"inviteToken,omitempty"`
 }
+
+const (
+	EventPublic  = "public"
+	EventPrivate = "private"
+)
+
+func (e *Event) IsPrivate() bool { return e.Visibility == EventPrivate }
 
 // Ticket is one booking: a user holding Quantity seats for an event.
 // EventName, StartTime and Location are denormalised from events when

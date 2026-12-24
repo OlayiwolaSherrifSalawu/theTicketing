@@ -14,7 +14,7 @@ const ct contexK = contexK("userID")
 
 func (a *Application) LogMessage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		a.InfoLogger.Printf("%s-%s, %s, %s", r.RemoteAddr, r.Proto, r.Method, r.URL.RequestURI())
+		a.InfoLogger.Printf("%s-%s, %s, %s", r.RemoteAddr, r.Proto, r.Method, loggableURI(r.URL))
 		next.ServeHTTP(w, r)
 	})
 }

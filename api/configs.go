@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 	"github.com/joho/godotenv"
@@ -31,6 +32,7 @@ type Application struct {
 	InfoLogger    *log.Logger
 	DB            *sql.DB
 	TheTicket     *theticket.TheTicketModel
+	Discover      *discover.Service
 	Templates     web.TemplateCache
 	JWTSecret     []byte
 	SecureCookies bool
@@ -51,14 +53,17 @@ func NewApplication(db *sql.DB, jwtSecret string) (*Application, error) {
 		return nil, err
 	}
 
+	errLog := log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile)
+	infoLog := log.New(os.Stdout, "INFO:  \t", log.Ldate|log.Ltime)
 	return &Application{
 		DB:            db,
 		TheTicket:     &theticket.TheTicketModel{DB: db},
+		Discover:      &discover.Service{Store: &discover.Store{DB: db}, Fetcher: discover.NewFetcher(), Log: infoLog},
 		Templates:     templateCache,
 		JWTSecret:     []byte(jwtSecret),
 		SecureCookies: os.Getenv("CookieSecure") != "false",
-		InfoLogger:    log.New(os.Stdout, "INFO:  \t", log.Ldate|log.Ltime),
-		ErroMessage:   log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile),
+		InfoLogger:    infoLog,
+		ErroMessage:   errLog,
 	}, nil
 }
 func NewAppInterface(s *Application) AppInterface {

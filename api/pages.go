@@ -28,6 +28,7 @@ var flashMessages = map[string]string{
 	"created": "Your event is live.",
 	"updated": "Changes saved.",
 	"deleted": "Event deleted.",
+	"invite":  "New invite link created. The old one no longer works.",
 	"booked":  "You're booked! Your tickets are below.",
 }
 
@@ -94,7 +95,7 @@ func safeNext(next string) string {
 }
 
 // pageEvent loads the event named by the {id} path segment, rendering the
-// 404 page itself when there's no such event.
+// 404 page itself when there's no such event or the visitor may not see it.
 func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*model.Event, bool) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
@@ -111,6 +112,21 @@ func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*model.
 	if err != nil {
 		a.serverError(w, err)
 		return nil, false
+	}
+	userID, _ := a.authenticate(r)
+	allowed, err := a.canView(ctx, r, event, userID)
+	if err != nil {
+		a.serverError(w, err)
+		return nil, false
+	}
+	if !allowed {
+		a.notFound(w, r)
+		return nil, false
+	}
+	if event.IsPrivate() {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("Referrer-Policy", "same-origin")
 	}
 	return event, true
 }
@@ -135,9 +151,10 @@ type bookingPanel struct {
 	Total       string
 	LoginURL    string
 	Error       string
+	Invite      string // "?invite=..." for visitors using an invite link
 }
 
-func newBookingPanel(e *model.Event, user *model.User, qty int, errMsg string) bookingPanel {
+func newBookingPanel(e *model.Event, user *model.User, qty int, errMsg, invite string) bookingPanel {
 	card := buildEventCard(e)
 	maxQty := min(theticket.MaxTicketsPerBooking, e.AvailableTickets)
 	qty = max(1, min(qty, maxQty))
@@ -153,8 +170,9 @@ func newBookingPanel(e *model.Event, user *model.User, qty int, errMsg string) b
 		MaxQty:      maxQty,
 		Quantity:    qty,
 		Total:       web.Price(e.PriceCents * qty),
-		LoginURL:    "/login?next=" + url.QueryEscape("/event/"+e.Id),
+		LoginURL:    "/login?next=" + url.QueryEscape("/event/"+e.Id+invite),
 		Error:       errMsg,
+		Invite:      invite,
 	}
 }
 
@@ -166,7 +184,11 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	data := a.pageData(r, "")
 	data["Event"] = event
 	data["Card"] = buildEventCard(event)
-	data["Booking"] = newBookingPanel(event, data["User"].(*model.User), 1, "")
+	user := data["User"].(*model.User)
+	data["Booking"] = newBookingPanel(event, user, 1, "", inviteQuery(r, event))
+	if event.IsPrivate() && isOwner(event, user) {
+		data["InviteURL"] = a.inviteURL(r, event)
+	}
 	a.render(w, http.StatusOK, "event.tmpl", data)
 }
 
@@ -226,7 +248,7 @@ func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) renderBookingPanel(w http.ResponseWriter, r *http.Request, status int, e *model.Event, qty int, msg string) {
-	panel := newBookingPanel(e, a.currentUser(r), qty, msg)
+	panel := newBookingPanel(e, a.currentUser(r), qty, msg, inviteQuery(r, e))
 	if err := a.Templates.RenderPartial(w, status, "event.tmpl", "booking_panel", panel); err != nil {
 		a.serverError(w, err)
 	}
@@ -239,6 +261,7 @@ func (a *Application) renderBookingPanel(w http.ResponseWriter, r *http.Request,
 type eventFormValues struct {
 	EventName, Location, Date, DateUTC, Description, Category, ImageURL string
 	TotalCapacity, Price, TicketsTypes                                  string
+	Visibility, StreamURL                                               string
 }
 
 type eventForm struct {
@@ -256,7 +279,7 @@ func newEventForm() eventForm {
 		Submit:     "Publish event",
 		Action:     "/event/new",
 		CancelURL:  "/my/events",
-		Values:     eventFormValues{Category: EventCategories[0]},
+		Values:     eventFormValues{Category: EventCategories[0], Visibility: model.EventPublic},
 		Errors:     map[string]string{},
 		Categories: EventCategories,
 	}
@@ -280,6 +303,8 @@ func editEventForm(e *model.Event) eventForm {
 		TotalCapacity: strconv.Itoa(e.TotalCapacity),
 		Price:         priceInput(e.PriceCents),
 		TicketsTypes:  e.TicketsTypes,
+		Visibility:    e.Visibility,
+		StreamURL:     e.StreamURL,
 	}
 	return f
 }
@@ -303,6 +328,8 @@ func parseEventForm(w http.ResponseWriter, r *http.Request) (eventFormValues, ev
 		TotalCapacity: r.PostFormValue("totalCapacity"),
 		Price:         r.PostFormValue("price"),
 		TicketsTypes:  r.PostFormValue("ticketsTypes"),
+		Visibility:    r.PostFormValue("visibility"),
+		StreamURL:     r.PostFormValue("streamUrl"),
 	}
 	in := eventInput{
 		EventName:    v.EventName,
@@ -311,6 +338,8 @@ func parseEventForm(w http.ResponseWriter, r *http.Request) (eventFormValues, ev
 		Category:     v.Category,
 		ImageURL:     v.ImageURL,
 		TicketsTypes: v.TicketsTypes,
+		Visibility:   v.Visibility,
+		StreamURL:    v.StreamURL,
 	}
 
 	loc, err := time.LoadLocation(r.PostFormValue("tz"))
@@ -495,6 +524,22 @@ func (a *Application) DeleteEventFormHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	w.Header().Set("HX-Redirect", "/my/events?msg=deleted")
+	w.WriteHeader(http.StatusOK)
+}
+
+// ResetInviteHandler replaces a private event's invite link.
+func (a *Application) ResetInviteHandler(w http.ResponseWriter, r *http.Request) {
+	event, ok := a.ownedEvent(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
+	defer cancel()
+	if _, err := a.TheTicket.ResetInvite(ctx, event.Id, *event.OrganizerId); err != nil {
+		a.storeError(w, err)
+		return
+	}
+	w.Header().Set("HX-Redirect", "/event/"+event.Id+"?msg=invite")
 	w.WriteHeader(http.StatusOK)
 }
 

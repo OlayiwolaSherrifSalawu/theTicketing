@@ -8,6 +8,7 @@
 
     <div class="order-last flex w-full gap-6 text-sm font-medium text-ink-soft md:order-none md:w-auto">
       <a href="/events" class="pb-1 {{if eq .Active "browse"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "browse"}} aria-current="page"{{end}}>Browse</a>
+      <a href="/discover" class="pb-1 {{if eq .Active "discover"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "discover"}} aria-current="page"{{end}}>Near you</a>
       {{if .User}}
       <a href="/my/tickets" class="pb-1 {{if eq .Active "tickets"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "tickets"}} aria-current="page"{{end}}>My Tickets</a>
       <a href="/my/events" class="pb-1 {{if eq .Active "events"}}border-b-2 border-brand-500 text-ink{{else}}hover:text-ink{{end}}"{{if eq .Active "events"}} aria-current="page"{{end}}>My Events</a>

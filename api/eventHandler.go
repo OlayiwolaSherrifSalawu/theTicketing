@@ -54,6 +54,9 @@ func (a *Application) GetEvent(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, err)
 		return
 	}
+	for _, e := range events {
+		e.InviteToken = ""
+	}
 	if err := writeJSON(w, http.StatusOK, events); err != nil {
 		a.ErroMessage.Println(err)
 	}
@@ -70,6 +73,17 @@ func (a *Application) GetEventByID(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.storeError(w, err)
 		return
+	}
+	userID, _ := a.authenticate(r)
+	if ok, err := a.canView(ctx, r, event, userID); err != nil {
+		a.serverError(w, err)
+		return
+	} else if !ok {
+		a.storeError(w, theticket.ErrNotFound)
+		return
+	}
+	if !organizes(event, userID) {
+		event.InviteToken = ""
 	}
 	if err := writeJSON(w, http.StatusOK, event); err != nil {
 		a.ErroMessage.Println(err)
