@@ -6,9 +6,12 @@
     <h1 class="text-center text-2xl font-bold text-brand-500">theTicketing</h1>
     <p class="mt-1 text-center text-sm text-ink-soft">Welcome back. Please enter your details.</p>
 
-    <div id="login-form-wrapper" class="mt-6">
+    <div class="mt-6">{{template "flash" .}}</div>
+    <div id="login-form-wrapper">
       {{template "login_form" .}}
     </div>
+
+    {{if .CanReset}}<p class="mt-4 text-center text-sm"><a href="/forgot-password" class="font-medium text-ink-soft underline underline-offset-4 hover:text-ink">Forgot your password?</a></p>{{end}}
 
     <p class="mt-6 text-center text-sm text-ink-soft">
       Don't have an account?

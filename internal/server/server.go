@@ -3,6 +3,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"flag"
@@ -21,6 +22,7 @@ import (
 	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
 	discoverydb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/sites"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/email"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/seed"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketingdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
@@ -40,12 +42,19 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 		return nil, err
 	}
 	infoLog := log.New(os.Stdout, "INFO:  \t", log.Ldate|log.Ltime)
+	errorLog := log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile)
+	members := &accountsapp.Service{
+		Users:     &accountsdb.Users{DB: db, BeforeDelete: ticketingdb.RemoveMember},
+		Tokens:    tokens,
+		Moderator: accounts.NewModerator(os.Getenv("AdminEmail")),
+		SiteURL:   siteURL(),
+		Log:       errorLog,
+	}
+	if key, from := os.Getenv("BrevoAPIKey"), os.Getenv("EmailFrom"); key != "" && from != "" {
+		members.Mail = email.NewBrevo(key, from)
+	}
 	return &web.Application{
-		Accounts: &accountsapp.Service{
-			Users:     &accountsdb.Users{DB: db, BeforeDelete: ticketingdb.RemoveMember},
-			Tokens:    tokens,
-			Moderator: accounts.NewModerator(os.Getenv("AdminEmail")),
-		},
+		Accounts:  members,
 		Ticketing: &ticketingapp.Service{Events: &ticketingdb.Events{DB: db}, Bookings: &ticketingdb.Bookings{DB: db}},
 		Discovery: &discoveryapp.Service{
 			Listings: &discoverydb.Listings{DB: db},
@@ -57,7 +66,7 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 		Templates:     templates,
 		PingDB:        db.PingContext,
 		InfoLogger:    infoLog,
-		ErroMessage:   log.New(os.Stderr, "ERROR: \t", log.Ldate|log.Ltime|log.Lshortfile),
+		ErroMessage:   errorLog,
 		SecureCookies: os.Getenv("CookieSecure") != "false",
 		ContactEmail:  os.Getenv("ContactEmail"),
 	}, nil
@@ -129,6 +138,13 @@ func seedDemo(app *web.Application) {
 		return
 	}
 	app.InfoLogger.Printf("demo: published %d sample events", n)
+}
+
+// siteURL is the address links in emails point to. It never comes from a
+// request, whose Host header anyone can forge. Render sets
+// RENDER_EXTERNAL_URL by itself.
+func siteURL() string {
+	return cmp.Or(os.Getenv("SiteURL"), os.Getenv("RENDER_EXTERNAL_URL"), "http://localhost:4000")
 }
 
 // defaultListenAddr is ":$PORT" when the host sets PORT (as Render and most

@@ -22,6 +22,7 @@ var (
 	ErrEmailTaken     = errors.New("email address already registered")
 	ErrUserNameTaken  = errors.New("username already taken")
 	ErrBadCredentials = errors.New("incorrect email or password")
+	ErrBadReset       = errors.New("reset link expired or already used")
 	ErrIsModerator    = errors.New("the moderator's account can't be deleted")
 )
 
@@ -45,6 +46,9 @@ type Users interface {
 	ByID(ctx context.Context, id string) (*User, error)
 	// ByEmail ignores upper and lower case.
 	ByEmail(ctx context.Context, email string) (*User, error)
+	// ChangePassword replaces a password hash, or returns ErrNotFound if it is
+	// no longer oldHash.
+	ChangePassword(ctx context.Context, id, oldHash, newHash string) error
 	// Delete removes the account and everything that belongs to it, or nothing.
 	Delete(ctx context.Context, id string) error
 }
@@ -77,13 +81,18 @@ func (s SignUp) Validated() (SignUp, error) {
 	if addr, err := mail.ParseAddress(s.EmailAddress); err != nil || addr.Address != s.EmailAddress {
 		return s, &InvalidError{"emailAddress", "Enter a valid email address."}
 	}
-	if len(s.Password) < minPasswordBytes {
-		return s, &InvalidError{"password", "Password must be at least 8 characters long."}
+	return s, CheckPassword(s.Password)
+}
+
+// CheckPassword returns an *InvalidError for a password nobody may choose.
+func CheckPassword(password string) error {
+	if len(password) < minPasswordBytes {
+		return &InvalidError{"password", "Password must be at least 8 characters long."}
 	}
-	if len(s.Password) > maxPasswordBytes {
-		return s, &InvalidError{"password", "Password must be at most 72 bytes long."}
+	if len(password) > maxPasswordBytes {
+		return &InvalidError{"password", "Password must be at most 72 bytes long."}
 	}
-	return s, nil
+	return nil
 }
 
 func normalEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

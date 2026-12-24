@@ -52,6 +52,21 @@ func (s *Users) ByEmail(ctx context.Context, email string) (*accounts.User, erro
 	return s.one(ctx, selectUser+"WHERE lower(email_address) = lower($1)", email)
 }
 
+func (s *Users) ChangePassword(ctx context.Context, id, oldHash, newHash string) error {
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+	res, err := s.DB.ExecContext(ctx, "UPDATE users SET password = $3 WHERE id = $1 AND password = $2", id, oldHash, newHash)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return accounts.ErrNotFound
+	}
+	return nil
+}
+
 // Delete removes an account. Shared links and reports go with it through
 // their foreign keys (ON DELETE CASCADE).
 func (s *Users) Delete(ctx context.Context, id string) error {

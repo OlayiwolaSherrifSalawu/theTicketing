@@ -31,9 +31,9 @@ func (a *Application) inviteURL(r *http.Request, e *ticketing.Event) string {
 	return scheme + "://" + r.Host + "/event/" + e.Id + "?" + url.Values{"invite": {e.InviteToken}}.Encode()
 }
 
-// secretParams must not reach the logs: an invite token grants access, and
-// coordinates say where someone is.
-var secretParams = []string{"invite", "lat", "lng", "next"}
+// secretParams must not reach the logs: invite and password reset tokens
+// grant access, and coordinates say where someone is.
+var secretParams = []string{"invite", "token", "lat", "lng", "next"}
 
 func loggableURI(u *url.URL) string {
 	q := u.Query()

@@ -15,7 +15,9 @@ func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, cmp.Or(next, "/events"), http.StatusSeeOther)
 		return
 	}
-	a.render(w, http.StatusOK, "login.tmpl", map[string]any{"Next": next})
+	a.render(w, http.StatusOK, "login.tmpl", map[string]any{
+		"Next": next, "CanReset": a.Accounts.CanReset(), "Flash": flashMessages[r.URL.Query().Get("msg")],
+	})
 }
 
 // LoginFormHandler logs in and sends the browser on to next. A wrong password
@@ -110,5 +112,6 @@ func (a *Application) PrivacyPageHandler(w http.ResponseWriter, r *http.Request)
 func (a *Application) policyPage(w http.ResponseWriter, r *http.Request, page string) {
 	data := a.pageData(r, "")
 	data["Contact"] = a.ContactEmail
+	data["CanReset"] = a.Accounts.CanReset()
 	a.render(w, http.StatusOK, page, data)
 }

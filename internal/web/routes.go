@@ -38,6 +38,10 @@ func (a *Application) Routes() http.Handler {
 	// target for the login form gets its own path.
 	mux.HandleFunc("GET /login", a.LoginPageHandler)
 	mux.HandleFunc("POST /login-form", a.LoginFormHandler)
+	mux.HandleFunc("GET /forgot-password", a.resetting(a.ForgotPasswordPageHandler))
+	mux.HandleFunc("POST /forgot-password", a.resetting(a.ForgotPasswordFormHandler))
+	mux.HandleFunc("GET /reset-password", a.resetting(a.ResetPasswordPageHandler))
+	mux.HandleFunc("POST /reset-password", a.resetting(a.ResetPasswordFormHandler))
 	mux.Handle("GET /account", auth(a.AccountPageHandler))
 	mux.Handle("POST /account/delete", auth(a.DeleteAccountFormHandler))
 

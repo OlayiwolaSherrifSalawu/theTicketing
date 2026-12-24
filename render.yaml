@@ -23,6 +23,12 @@ services:
       # Shown on the public terms and privacy pages. Set it in the dashboard.
       - key: ContactEmail
         sync: false
+      # Password reset emails, sent through Brevo. Set both in the dashboard;
+      # without them the site has no "Forgot your password?" link.
+      - key: BrevoAPIKey
+        sync: false
+      - key: EmailFrom
+        sync: false
       - key: Host
         fromDatabase:
           name: theticketing-db

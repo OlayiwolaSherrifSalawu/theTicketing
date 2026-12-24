@@ -109,7 +109,7 @@ func (a *Application) GetEventByID(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	userID, _ := a.authenticate(r)
+	userID := a.currentUserID(r)
 	event, err := a.Ticketing.Event(r.Context(), id, viewer(r, userID))
 	if err != nil {
 		a.storeError(w, err)
