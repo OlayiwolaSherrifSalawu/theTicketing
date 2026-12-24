@@ -16,6 +16,18 @@
 <body class="flex min-h-screen flex-col bg-brand-50 font-sans text-ink antialiased">
   {{block "content" .}}{{end}}
   <script>
+    // "Copy link" buttons: data-copy names the input to copy from.
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-copy]");
+      if (!btn) return;
+      var input = document.querySelector(btn.getAttribute("data-copy"));
+      input.select();
+      navigator.clipboard.writeText(input.value).then(function () {
+        btn.textContent = "Copied";
+        setTimeout(function () { btn.textContent = "Copy link"; }, 2000);
+      });
+    });
+
     // Dates arrive from the server in UTC. Show them in the viewer's own
     // timezone, and send that timezone with forms that take a date. Runs on
     // page load and on every fragment htmx swaps in.

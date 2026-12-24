@@ -14,7 +14,7 @@
 
   <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
     <header class="lg:col-span-2">
-      <p class="text-xs font-semibold uppercase tracking-wide text-brand-500">{{.Event.Category}}</p>
+      <p class="text-xs font-semibold uppercase tracking-wide text-brand-500">{{.Event.Category}}{{if .Event.IsPrivate}} · Private event{{end}}</p>
       <h1 class="mt-2 text-3xl font-bold text-ink sm:text-4xl">{{.Event.EventName}}</h1>
 
       <dl class="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-white p-5 sm:grid-cols-3">
@@ -31,6 +31,29 @@
           <dd class="mt-1 text-sm font-semibold text-ink">{{.Event.Location}}</dd>
         </div>
       </dl>
+
+      {{if .Event.StreamURL}}
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-white p-5">
+        <div>
+          <h2 class="font-bold text-ink">Can't be there in person?</h2>
+          <p class="mt-1 text-sm text-ink-soft">This event is streamed online.</p>
+        </div>
+        <a href="{{.Event.StreamURL}}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-brand-500 px-4 py-2.5 text-sm font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Open livestream ↗</a>
+      </div>
+      {{end}}
+
+      {{if .InviteURL}}
+      <div class="mt-4 rounded-2xl border border-hairline bg-white p-5">
+        <h2 class="font-bold text-ink">Invite link</h2>
+        <p class="mt-1 text-sm text-ink-soft">Only people with this link can see the event and book tickets.</p>
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+          <label for="invite-url" class="sr-only">Invite link</label>
+          <input id="invite-url" type="text" readonly value="{{.InviteURL}}" onfocus="this.select()" class="min-w-0 flex-1 rounded-lg border border-hairline bg-brand-50 px-3.5 py-2.5 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />
+          <button type="button" data-copy="#invite-url" class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Copy link</button>
+        </div>
+        <button hx-post="/event/{{.Event.Id}}/invite/reset" hx-confirm="Create a new link? The current one will stop working. People who already booked keep their tickets." class="mt-3 text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink">Replace this link</button>
+      </div>
+      {{end}}
     </header>
 
     <!-- Second in the source so phones reach "book" before the long

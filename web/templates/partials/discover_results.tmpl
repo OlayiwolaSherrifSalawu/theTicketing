@@ -1,0 +1,68 @@
+{{define "discover_results"}}
+{{if not .Known}}
+<div class="mt-8 rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+  <p class="font-semibold text-ink">We don't cover {{.Search.Place}} yet.</p>
+  <p class="mt-1 text-sm text-ink-soft">Try an area in Lagos or Abuja, or Ibadan, Port Harcourt, Enugu, Accra or Nairobi.</p>
+</div>
+{{else}}
+{{if .Own}}
+<section class="mt-10">
+  <h2 class="mb-4 text-xl font-bold text-ink">On theTicketing</h2>
+  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{{range .Own}}{{template "event_card" .}}{{end}}</div>
+</section>
+{{end}}
+
+<section class="mt-10">
+  <h2 class="mb-4 text-xl font-bold text-ink">Around {{.Search.Place}}</h2>
+  {{if .Found}}
+  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{{range .Found}}{{template "found_card" .}}{{end}}</div>
+  {{else if .Status.Loading}}
+  <div hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">Looking for events around {{.Search.Place}}…</p>
+    <p class="mt-1 text-sm text-ink-soft">The first search in a city takes about half a minute. Results will appear here.</p>
+  </div>
+  {{else if .Status.Failed}}
+  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">We couldn't reach the event sites.</p>
+    <p class="mt-1 text-sm text-ink-soft">Try again in about 15 minutes.</p>
+  </div>
+  {{else}}
+  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+    <p class="font-semibold text-ink">Nothing matches that search.</p>
+    <p class="mt-1 text-sm text-ink-soft">Try a wider distance, another date or all categories.</p>
+  </div>
+  {{end}}
+</section>
+
+<p class="mt-8 text-sm text-ink-soft">Not here? Look on
+  <a href="{{.XURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">X ↗</a> or
+  <a href="{{.InstagramURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">Instagram ↗</a>.
+</p>
+{{end}}
+{{end}}
+
+{{define "found_card"}}
+<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="group flex flex-col overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+  {{if .ImageURL}}
+  <img src="{{.ImageURL}}" alt="" class="h-44 w-full bg-brand-100 object-cover" loading="lazy" referrerpolicy="no-referrer" />
+  {{else}}
+  <div class="flex h-44 items-center justify-center bg-brand-100" aria-hidden="true"><span class="text-2xl font-bold text-brand-500/60">{{.Category}}</span></div>
+  {{end}}
+  <div class="flex flex-1 flex-col p-5">
+    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
+      <span class="uppercase tracking-wide text-brand-600">{{.Category}}</span>
+      <span class="text-ink-soft">{{.Distance}}</span>
+    </div>
+    <h3 class="mt-2 text-lg font-bold break-words text-ink group-hover:text-brand-600">{{.Title}}</h3>
+    <p class="mt-1 text-sm text-ink-soft">
+      {{if .HasTime}}<time datetime="{{isoTime .StartsAt}}" data-local="date">{{dateLabel .StartsAt}}</time>, <time datetime="{{isoTime .StartsAt}}" data-local="time">{{timeLabel .StartsAt}}</time>
+      {{else}}{{.DayLabel}}{{end}}
+    </p>
+    <p class="mt-0.5 mb-4 text-sm text-ink-soft">{{or .Venue .Address}}</p>
+    <div class="mt-auto flex items-center justify-between border-t border-hairline pt-4">
+      <span class="text-sm text-ink-soft">On {{.Source}} ↗</span>
+      <span class="text-base font-bold text-ink">{{.PriceLabel}}</span>
+    </div>
+  </div>
+</a>
+{{end}}

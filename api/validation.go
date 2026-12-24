@@ -21,7 +21,7 @@ const (
 
 // EventCategories are the categories an event may be filed under. They
 // match the filter pills on the browse page.
-var EventCategories = []string{"Music", "Tech", "Arts", "Sports", "Food"}
+var EventCategories = []string{"Music", "Gospel", "Shows", "Movies", "Food", "Tech", "Business", "Arts", "Sports"}
 
 // validateSignup normalises d in place and reports the first problem.
 func validateSignup(d *dto) *apiError {
@@ -56,6 +56,8 @@ type eventInput struct {
 	Category         string    `json:"category"`
 	PriceCents       int       `json:"priceCents"`
 	ImageURL         string    `json:"imageUrl"`
+	Visibility       string    `json:"visibility"`
+	StreamURL        string    `json:"streamUrl"`
 }
 
 // toEvent validates the input and builds the event it describes.
@@ -72,6 +74,8 @@ func (in eventInput) toEvent(now time.Time) (*model.Event, *apiError) {
 		Category:      strings.TrimSpace(in.Category),
 		PriceCents:    in.PriceCents,
 		ImageURL:      strings.TrimSpace(in.ImageURL),
+		Visibility:    strings.ToLower(strings.TrimSpace(in.Visibility)),
+		StreamURL:     strings.TrimSpace(in.StreamURL),
 	}
 
 	switch {
@@ -117,11 +121,20 @@ func (in eventInput) toEvent(now time.Time) (*model.Event, *apiError) {
 		return nil, fieldError("category", "Category must be one of: "+strings.Join(EventCategories, ", ")+".")
 	}
 
-	if e.ImageURL != "" {
-		u, err := url.Parse(e.ImageURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return nil, fieldError("imageUrl", "Image URL must be an http(s) link.")
-		}
+	if e.ImageURL != "" && !isWebURL(e.ImageURL) {
+		return nil, fieldError("imageUrl", "Image URL must be an http(s) link.")
+	}
+	if e.StreamURL != "" && !isWebURL(e.StreamURL) {
+		return nil, fieldError("streamUrl", "Livestream link must start with http:// or https://.")
+	}
+	// Empty is allowed: public on create, unchanged on update.
+	if e.Visibility != "" && e.Visibility != model.EventPublic && e.Visibility != model.EventPrivate {
+		return nil, fieldError("visibility", "Visibility must be public or private.")
 	}
 	return e, nil
+}
+
+func isWebURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

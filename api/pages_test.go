@@ -119,13 +119,13 @@ func TestTemplatesRender(t *testing.T) {
 		{"landing.tmpl", with(base(nil), "Next", (*EventCard)(nil), "Events", []EventCard{}, "Categories", EventCategories), []string{"Hosting an event", `href="/event/new"`}},
 		{"browse.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
 		{"browse.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
-		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
-		{"event.tmpl", with(base(&model.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &model.User{ID: "u2"}, 3, "Only 2 left.")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
+		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
+		{"event.tmpl", with(base(&model.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &model.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
 			// The picker must not inherit the form's outerHTML swap, or the
 			// first change replaces #booking-total and later ones do nothing.
 			`hx-target="#booking-total" hx-trigger="change" hx-swap="innerHTML"`}},
-		{"event.tmpl", with(base(user), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, user, 1, "")), []string{"You're the organizer", "38 of 50 tickets sold", "/event/e1/edit"}},
-		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &model.User{ID: "u2"}, 1, "")), []string{"already started"}},
+		{"event.tmpl", with(base(user), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, user, 1, "", "")), []string{"You're the organizer", "38 of 50 tickets sold", "/event/e1/edit"}},
+		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &model.User{ID: "u2"}, 1, "", "")), []string{"already started"}},
 		{"manage_event.tmpl", with(base(user), "Form", form), []string{"Create an event", "Start time must be in the future.", `aria-invalid="true"`}},
 		{"manage_event.tmpl", with(base(user), "Form", editEventForm(event)), []string{"Save changes", "Delete event", "38 already sold", `data-utc=`}},
 		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{{Event: event, Card: buildEventCard(event), Sold: 38}}), []string{"38</span> of 50 sold"}},
@@ -156,7 +156,7 @@ func TestTemplatesRender(t *testing.T) {
 	}{
 		{"browse.tmpl", "event_grid", grid(map[string]any{})},
 		{"browse.tmpl", "event_grid", map[string]any{"Events": nil, "Page": 1, "Filtered": true}},
-		{"event.tmpl", "booking_panel", newBookingPanel(event, user, 1, "")},
+		{"event.tmpl", "booking_panel", newBookingPanel(event, user, 1, "", "")},
 		{"manage_event.tmpl", "event_form", form},
 		{"my_tickets.tmpl", "ticket_row", newTicketRow(ticket, "This event has started.")},
 	}

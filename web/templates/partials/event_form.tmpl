@@ -63,6 +63,34 @@
 
   <div class="border-t border-hairline pt-8">
   <fieldset class="space-y-5">
+    <legend class="text-lg font-bold text-ink">Who can see it</legend>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <label class="flex cursor-pointer gap-3 rounded-lg border border-hairline p-4 has-checked:border-brand-500 has-checked:bg-brand-50">
+        <input type="radio" name="visibility" value="public" class="mt-0.5 accent-brand-500" {{if ne .Values.Visibility "private"}}checked{{end}} />
+        <span class="text-sm"><span class="block font-semibold text-ink">Public</span><span class="text-ink-soft">Listed on theTicketing for everyone.</span></span>
+      </label>
+      <label class="flex cursor-pointer gap-3 rounded-lg border border-hairline p-4 has-checked:border-brand-500 has-checked:bg-brand-50">
+        <input type="radio" name="visibility" value="private" class="mt-0.5 accent-brand-500" {{if eq .Values.Visibility "private"}}checked{{end}} />
+        <span class="text-sm"><span class="block font-semibold text-ink">Private</span><span class="text-ink-soft">Hidden. Only people with your invite link can book.</span></span>
+      </label>
+    </div>
+    {{template "field_error" .Errors.visibility}}
+
+    <div>
+      <label for="streamUrl" class="mb-1.5 block text-sm font-medium text-ink">Livestream link <span class="font-normal text-ink-faint">(optional)</span></label>
+      <input id="streamUrl" name="streamUrl" type="url" value="{{.Values.StreamURL}}"
+        placeholder="https://youtube.com/live/…" class="{{template "field_class" .Errors.streamUrl}}"
+        aria-describedby="streamUrl-help" {{if .Errors.streamUrl}}aria-invalid="true"{{end}} />
+      <div id="streamUrl-help">
+        {{if .Errors.streamUrl}}{{template "field_error" .Errors.streamUrl}}
+        {{else}}<p class="mt-1.5 text-xs text-ink-soft">Shown on the event page to everyone who can see the event.</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  </div>
+
+  <div class="border-t border-hairline pt-8">
+  <fieldset class="space-y-5">
     <legend class="text-lg font-bold text-ink">Tickets</legend>
 
     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">

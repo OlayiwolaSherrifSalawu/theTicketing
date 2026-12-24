@@ -27,6 +27,7 @@
         <p class="mt-1 text-sm text-ink-soft">
           <span class="font-semibold text-ink">{{.Sold}}</span> of {{.Event.TotalCapacity}} sold · {{price .Event.PriceCents}}
           {{if .Started}}<span class="ml-1 rounded-full bg-ink-faint/20 px-2 py-0.5 text-xs font-semibold text-ink-soft">Started</span>{{end}}
+          {{if .Event.IsPrivate}}<span class="ml-1 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-700">Private</span>{{end}}
         </p>
       </div>
       <div class="flex gap-2">

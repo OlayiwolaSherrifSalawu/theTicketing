@@ -307,6 +307,9 @@
   .mt-8 {
     margin-top: calc(var(--spacing) * 8);
   }
+  .mt-10 {
+    margin-top: calc(var(--spacing) * 10);
+  }
   .mt-auto {
     margin-top: auto;
   }
@@ -324,6 +327,9 @@
   }
   .ml-1 {
     margin-left: var(--spacing);
+  }
+  .\!hidden {
+    display: none !important;
   }
   .block {
     display: block;
@@ -519,6 +525,9 @@
       border-color: var(--color-hairline);
     }
   }
+  .self-end {
+    align-self: flex-end;
+  }
   .overflow-hidden {
     overflow: hidden;
   }
@@ -619,6 +628,9 @@
   .p-3 {
     padding: calc(var(--spacing) * 3);
   }
+  .p-4 {
+    padding: calc(var(--spacing) * 4);
+  }
   .p-5 {
     padding: calc(var(--spacing) * 5);
   }
@@ -672,6 +684,9 @@
   }
   .py-8 {
     padding-block: calc(var(--spacing) * 8);
+  }
+  .py-10 {
+    padding-block: calc(var(--spacing) * 10);
   }
   .py-12 {
     padding-block: calc(var(--spacing) * 12);
@@ -787,6 +802,9 @@
   .text-balance {
     text-wrap: balance;
   }
+  .break-words {
+    overflow-wrap: break-word;
+  }
   .whitespace-pre-line {
     white-space: pre-line;
   }
@@ -844,6 +862,9 @@
   .antialiased {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  .accent-brand-500 {
+    accent-color: var(--color-brand-500);
   }
   .opacity-70 {
     opacity: 70%;
@@ -1079,6 +1100,16 @@
       opacity: 60%;
     }
   }
+  .has-checked\:border-brand-500 {
+    &:has(*:checked) {
+      border-color: var(--color-brand-500);
+    }
+  }
+  .has-checked\:bg-brand-50 {
+    &:has(*:checked) {
+      background-color: var(--color-brand-50);
+    }
+  }
   .motion-reduce\:transition-none {
     @media (prefers-reduced-motion: reduce) {
       transition-property: none;
@@ -1124,6 +1155,11 @@
       justify-content: flex-end;
     }
   }
+  .sm\:p-5 {
+    @media (width >= 40rem) {
+      padding: calc(var(--spacing) * 5);
+    }
+  }
   .sm\:p-8 {
     @media (width >= 40rem) {
       padding: calc(var(--spacing) * 8);
@@ -1154,6 +1190,11 @@
   .md\:grid-cols-2 {
     @media (width >= 48rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .md\:grid-cols-\[1fr_1fr_auto\] {
+    @media (width >= 48rem) {
+      grid-template-columns: 1fr 1fr auto;
     }
   }
   .md\:gap-16 {
@@ -1199,6 +1240,11 @@
   .lg\:grid-cols-3 {
     @media (width >= 64rem) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .lg\:grid-cols-4 {
+    @media (width >= 64rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
   .lg\:grid-cols-\[1\.15fr_1fr\] {

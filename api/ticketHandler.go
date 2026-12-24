@@ -34,6 +34,18 @@ func (a *Application) BookTicketsHandler(w http.ResponseWriter, r *http.Request)
 
 	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
 	defer cancel()
+	event, err := a.TheTicket.GetEventByID(ctx, eventID)
+	if err != nil {
+		a.storeError(w, err)
+		return
+	}
+	if ok, err := a.canView(ctx, r, event, userID); err != nil {
+		a.serverError(w, err)
+		return
+	} else if !ok {
+		a.storeError(w, theticket.ErrNotFound)
+		return
+	}
 	ticket, err := a.TheTicket.BookTickets(ctx, eventID, userID, in.Quantity)
 	if err != nil {
 		a.storeError(w, err)
