@@ -126,24 +126,25 @@ flowchart LR
     Client["API client"] --> MW
     subgraph app["Go server: cmd"]
         MW["Middleware: recover, headers, logging, auth"] --> H["Handlers: api"]
-        H --> V["Validation: api/validation.go"]
         H --> T["Templates: web"]
         H --> A["Accounts: internal/accounts"]
-        H --> S["Store: pkg/model/theticket"]
+        H --> K["Ticketing: internal/ticketing"]
+        H --> N["Discovery: pkg/discover"]
     end
     A --> DB
-    S --> DB[("PostgreSQL")]
+    K --> DB
+    N --> DB[("PostgreSQL")]
     Seed["cmd/seed"] --> F["Fetcher: api/injestion.go"] --> D["pkg/data SaveData"] --> DB
 ```
 
 **Request flow:**
 1. The middleware chain recovers from panics, sets security headers and logs the request. On protected routes, `RequireAuthentication` validates the JWT and puts the user ID in the request context.
-2. The handler decodes and validates the body. Validation failures return `422` with the field name.
-3. The handler calls the **store**. Store methods return sentinel errors such as `ErrNotFound`, `ErrForbidden`, `ErrSoldOut` and `ErrEventStarted`, never raw driver errors.
-4. One function, `storeError`, maps those sentinels to HTTP statuses, so every endpoint reports errors the same way.
+2. The handler decodes the body and calls the **app** layer of the area it needs, such as `Book` in `internal/ticketing/app`.
+3. The app layer checks the area's rules, which live in its **domain** package, and then its **postgres** store. Invalid input returns `422` with the field name. Other failures are named errors such as `ErrNotFound`, `ErrForbidden`, `ErrSoldOut` and `ErrEventStarted`, never raw driver errors.
+4. One function, `storeError`, maps those errors to HTTP statuses, so every endpoint reports errors the same way.
 
 **Design decisions:**
-- **Booking cannot oversell.** `BookTickets` runs this inside a transaction:
+- **Booking cannot oversell.** `Bookings.Book` runs this inside a transaction:
   ```sql
   UPDATE events SET available_tickets = available_tickets - $qty
   WHERE id = $1 AND available_tickets >= $qty AND start_time > now()
@@ -152,7 +153,7 @@ flowchart LR
   Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
 - **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
 - **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
-- **One set of rules for the API and the pages.** The login and signup forms call the JSON handlers through a small response recorder. The event and booking pages call the store directly, but go through the same validation (`eventInput.toEvent`) and the same sentinel errors as the API, so a rule changes in one place.
+- **One set of rules for the API and the pages.** The login and signup forms call the JSON handlers through a small response recorder. The event and booking pages call the same `internal/ticketing/app` actions as the API, so a rule changes in one place.
 - **Pages work in the viewer's timezone.** Times are stored in UTC and rendered in UTC, and a few lines of script relabel them in the browser's timezone. The event form posts the browser's IANA zone alongside the `datetime-local` value, so "8 PM" means 8 PM where the organizer is.
 
 - **Discovery never makes a visitor wait on another site.** Listings are read in the background, at most every 12 hours per city, and searches run against the database. The fetcher reads only the schema.org data in public listing pages, sends four spaced-out requests per city, and stops asking a source the first time it refuses. X and Instagram disallow automated access, so the page links to a search there instead.
@@ -408,15 +409,15 @@ internal/accounts/    sign-up, login and the moderator, in three layers:
   domain/             the rules, with no web or database code
   app/                what people can do: sign up, log in, stay logged in
   postgres/           stores accounts in PostgreSQL
-pkg/model/            domain types (Event, Ticket, Artist)
-pkg/model/theticket/  PostgreSQL store for events and tickets: queries, transactions, sentinel errors
+internal/ticketing/   events, seats, bookings and private invites, in the same three layers
+pkg/model/            the artist dataset that cmd/seed imports
 pkg/discover/         finds events on other sites: fetching, parsing, places, search, shared links
 pkg/data/             bulk import of the artist dataset, and the demo events
 database/             versioned SQL migrations (golang-migrate)
 web/                  template cache, page and partial templates, static assets
 ```
 
-The code is moving to domain-driven design one area at a time. Accounts are done; ticketing, discovery and the web layer come next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
+The code is moving to domain-driven design one area at a time. Accounts and ticketing are done; discovery and the web layer come next. `internal/layers_test.go` fails if a `domain` or `app` package imports web or database code.
 
 ## Roadmap
 

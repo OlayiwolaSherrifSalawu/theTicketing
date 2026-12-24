@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -101,46 +101,6 @@ func TestFetcher(t *testing.T) {
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatalf("Fetcher(%s) hung", path)
-		}
-	}
-}
-
-func TestEventInputToEvent(t *testing.T) {
-	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
-	valid := func() eventInput {
-		return eventInput{EventName: "Gig", Location: "Lagos", StartTime: now.Add(time.Hour), TotalCapacity: 100}
-	}
-	five, tooMany := 5, 101
-
-	e, err := valid().toEvent(now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if e.AvailableTickets != 100 || e.Category != "Music" || e.TicketsTypes != "FREE" {
-		t.Errorf("defaults not applied: %+v", e)
-	}
-
-	in := valid()
-	in.AvailableTickets, in.Category, in.PriceCents = &five, "tech", 2500
-	if e, err = in.toEvent(now); err != nil || e.AvailableTickets != 5 || e.Category != "Tech" || e.TicketsTypes != "General Admission" {
-		t.Errorf("toEvent = %+v, %v", e, err)
-	}
-
-	bad := map[string]func(*eventInput){
-		"eventName":        func(i *eventInput) { i.EventName = "  " },
-		"location":         func(i *eventInput) { i.Location = "" },
-		"date":             func(i *eventInput) { i.StartTime = now.Add(-time.Hour) },
-		"totalCapacity":    func(i *eventInput) { i.TotalCapacity = 0 },
-		"availableTickets": func(i *eventInput) { i.AvailableTickets = &tooMany },
-		"priceCents":       func(i *eventInput) { i.PriceCents = -1 },
-		"category":         func(i *eventInput) { i.Category = "Knitting" },
-		"imageUrl":         func(i *eventInput) { i.ImageURL = "javascript:alert(1)" },
-	}
-	for field, mutate := range bad {
-		in := valid()
-		mutate(&in)
-		if _, err := in.toEvent(now); err == nil || err.Field != field {
-			t.Errorf("%s: got %v, want error on that field", field, err)
 		}
 	}
 }
@@ -283,14 +243,14 @@ func TestLogout(t *testing.T) {
 }
 
 func TestBuildEventCard(t *testing.T) {
-	card := buildEventCard(&model.Event{Id: "e1", EventName: "Gig", AvailableTickets: 0, Category: "Arts", PriceCents: 2550})
+	card := buildEventCard(&ticketing.Event{Id: "e1", EventName: "Gig", AvailableTickets: 0, Category: "Arts", PriceCents: 2550})
 	if card.StatusLabel != "Sold Out" || card.Category != "Arts" || card.PriceLabel != "$25.50" {
 		t.Errorf("card = %+v", card)
 	}
 	if card.ImageURL != "" {
 		t.Errorf("no image should stay empty (placeholder in template), got %q", card.ImageURL)
 	}
-	card = buildEventCard(&model.Event{Id: "e2", AvailableTickets: 3, ImageURL: "https://x/y.jpg"})
+	card = buildEventCard(&ticketing.Event{Id: "e2", AvailableTickets: 3, ImageURL: "https://x/y.jpg"})
 	if card.StatusLabel != "3 left" || card.PriceLabel != "Free" || card.ImageURL != "https://x/y.jpg" {
 		t.Errorf("card = %+v", card)
 	}

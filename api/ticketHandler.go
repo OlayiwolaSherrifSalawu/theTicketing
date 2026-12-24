@@ -1,15 +1,27 @@
 package api
 
 import (
-	"context"
-	"fmt"
 	"net/http"
-
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	"time"
 )
 
 type bookingInput struct {
 	Quantity int `json:"quantity"`
+}
+
+// ticketJSON is a ticket as the API sends it. Its fields match
+// ticketing.Ticket so one converts to the other.
+type ticketJSON struct {
+	Id         string    `json:"id"`
+	EventId    string    `json:"eventId"`
+	UserId     string    `json:"userId"`
+	Quantity   int       `json:"quantity"`
+	TotalCents int       `json:"totalCents"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"createdAt"`
+	EventName  string    `json:"eventName,omitempty"`
+	StartTime  time.Time `json:"eventDate"`
+	Location   string    `json:"location,omitempty"`
 }
 
 // BookTicketsHandler books seats on the event in the path for the
@@ -26,32 +38,12 @@ func (a *Application) BookTicketsHandler(w http.ResponseWriter, r *http.Request)
 		a.clientErrorJSON(w, http.StatusBadRequest, "", "Request body must be valid JSON.")
 		return
 	}
-	if in.Quantity < theticket.MinTicketsPerBooking || in.Quantity > theticket.MaxTicketsPerBooking {
-		a.clientErrorJSON(w, http.StatusUnprocessableEntity, "quantity",
-			fmt.Sprintf("Quantity must be between %d and %d.", theticket.MinTicketsPerBooking, theticket.MaxTicketsPerBooking))
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	event, err := a.TheTicket.GetEventByID(ctx, eventID)
+	ticket, err := a.Ticketing.Book(r.Context(), eventID, viewer(r, userID), in.Quantity)
 	if err != nil {
 		a.storeError(w, err)
 		return
 	}
-	if ok, err := a.canView(ctx, r, event, userID); err != nil {
-		a.serverError(w, err)
-		return
-	} else if !ok {
-		a.storeError(w, theticket.ErrNotFound)
-		return
-	}
-	ticket, err := a.TheTicket.BookTickets(ctx, eventID, userID, in.Quantity)
-	if err != nil {
-		a.storeError(w, err)
-		return
-	}
-	if err := writeJSON(w, http.StatusCreated, ticket); err != nil {
+	if err := writeJSON(w, http.StatusCreated, ticketJSON(*ticket)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -60,14 +52,16 @@ func (a *Application) BookTicketsHandler(w http.ResponseWriter, r *http.Request)
 // included (check status).
 func (a *Application) MyTicketsHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := extractUserFromContext(r.Context())
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	tickets, err := a.TheTicket.GetTicketsByUser(ctx, userID)
+	tickets, err := a.Ticketing.Tickets(r.Context(), userID)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusOK, tickets); err != nil {
+	out := make([]ticketJSON, 0, len(tickets))
+	for _, t := range tickets {
+		out = append(out, ticketJSON(*t))
+	}
+	if err := writeJSON(w, http.StatusOK, out); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -81,9 +75,7 @@ func (a *Application) CancelTicketHandler(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.TheTicket.CancelTicket(ctx, ticketID, userID); err != nil {
+	if err := a.Ticketing.CancelTicket(r.Context(), ticketID, userID); err != nil {
 		a.storeError(w, err)
 		return
 	}

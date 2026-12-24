@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"html/template"
@@ -13,15 +12,13 @@ import (
 	_ "time/tzdata" // so form timezones resolve even on hosts without zoneinfo
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 	"github.com/google/uuid"
 )
 
-// Server-rendered pages for events and tickets. They call the store
-// directly and share validation with the JSON API (eventInput.toEvent),
-// so both front doors enforce the same rules.
+// Server-rendered pages for events and tickets. They call the
+// same services as the JSON API, so both front doors enforce the same rules.
 
 // flashMessages are the only messages ?msg= can show, so the query string
 // can't be used to put arbitrary text on the page.
@@ -102,31 +99,20 @@ func safeNext(next string) string {
 
 // pageEvent loads the event named by the {id} path segment, rendering the
 // 404 page itself when there's no such event or the visitor may not see it.
-func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*model.Event, bool) {
+func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*ticketing.Event, bool) {
 	id := r.PathValue("id")
 	if _, err := uuid.Parse(id); err != nil {
 		a.notFound(w, r)
 		return nil, false
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	event, err := a.TheTicket.GetEventByID(ctx, id)
-	if errors.Is(err, theticket.ErrNotFound) {
-		a.notFound(w, r)
-		return nil, false
-	}
-	if err != nil {
-		a.serverError(w, err)
-		return nil, false
-	}
 	userID, _ := a.authenticate(r)
-	allowed, err := a.canView(ctx, r, event, userID)
-	if err != nil {
-		a.serverError(w, err)
+	event, err := a.Ticketing.Event(r.Context(), id, viewer(r, userID))
+	if errors.Is(err, ticketing.ErrNotFound) {
+		a.notFound(w, r)
 		return nil, false
 	}
-	if !allowed {
-		a.notFound(w, r)
+	if err != nil {
+		a.serverError(w, err)
 		return nil, false
 	}
 	if event.IsPrivate() {
@@ -137,14 +123,14 @@ func (a *Application) pageEvent(w http.ResponseWriter, r *http.Request) (*model.
 	return event, true
 }
 
-func isOwner(e *model.Event, user *accounts.User) bool {
-	return user != nil && e.OrganizerId != nil && *e.OrganizerId == user.ID
+func isOwner(e *ticketing.Event, user *accounts.User) bool {
+	return user != nil && e.OrganizedBy(user.ID)
 }
 
 // ---- Event page and booking ----
 
 type bookingPanel struct {
-	Event       *model.Event
+	Event       *ticketing.Event
 	StatusLabel string
 	StatusClass string
 	LoggedIn    bool
@@ -160,9 +146,9 @@ type bookingPanel struct {
 	Invite      string // "?invite=..." for visitors using an invite link
 }
 
-func newBookingPanel(e *model.Event, user *accounts.User, qty int, errMsg, invite string) bookingPanel {
+func newBookingPanel(e *ticketing.Event, user *accounts.User, qty int, errMsg, invite string) bookingPanel {
 	card := buildEventCard(e)
-	maxQty := min(theticket.MaxTicketsPerBooking, e.AvailableTickets)
+	maxQty := min(ticketing.MaxPerBooking, e.AvailableTickets)
 	qty = max(1, min(qty, maxQty))
 	return bookingPanel{
 		Event:       e,
@@ -170,12 +156,12 @@ func newBookingPanel(e *model.Event, user *accounts.User, qty int, errMsg, invit
 		StatusClass: card.StatusClass,
 		LoggedIn:    user != nil,
 		IsOwner:     isOwner(e, user),
-		Started:     !e.StartTime.After(time.Now()),
-		SoldOut:     e.AvailableTickets <= 0,
-		Sold:        e.TotalCapacity - e.AvailableTickets,
+		Started:     e.Started(time.Now()),
+		SoldOut:     e.SoldOut(),
+		Sold:        e.Sold(),
 		MaxQty:      maxQty,
 		Quantity:    qty,
-		Total:       web.Price(e.PriceCents * qty),
+		Total:       web.Price(e.TotalCents(qty)),
 		LoginURL:    "/login?next=" + url.QueryEscape("/event/"+e.Id+invite),
 		Error:       errMsg,
 		Invite:      invite,
@@ -206,9 +192,9 @@ func (a *Application) BookingTotalHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	qty, _ := strconv.Atoi(r.URL.Query().Get("quantity"))
-	qty = max(1, min(qty, theticket.MaxTicketsPerBooking))
+	qty = max(1, min(qty, ticketing.MaxPerBooking))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, template.HTMLEscapeString(web.Price(event.PriceCents*qty)))
+	fmt.Fprint(w, template.HTMLEscapeString(web.Price(event.TotalCents(qty))))
 }
 
 func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
@@ -217,28 +203,24 @@ func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	qty, err := strconv.Atoi(r.PostFormValue("quantity"))
-	if err != nil || qty < theticket.MinTicketsPerBooking || qty > theticket.MaxTicketsPerBooking {
-		a.renderBookingPanel(w, r, http.StatusUnprocessableEntity, event, 1,
-			fmt.Sprintf("Choose between %d and %d tickets.", theticket.MinTicketsPerBooking, theticket.MaxTicketsPerBooking))
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	_, err = a.TheTicket.BookTickets(ctx, event.Id, userID, qty)
+	qty, _ := strconv.Atoi(r.PostFormValue("quantity")) // 0, which is refused, if it isn't a number
+	who := viewer(r, userID)
+	_, err := a.Ticketing.Book(r.Context(), event.Id, who, qty)
 	switch {
 	case err == nil:
 		w.Header().Set("HX-Redirect", "/my/tickets?msg=booked")
 		w.WriteHeader(http.StatusOK)
-	case errors.Is(err, theticket.ErrSoldOut), errors.Is(err, theticket.ErrEventStarted):
+	case errors.Is(err, ticketing.ErrBadQuantity):
+		a.renderBookingPanel(w, r, http.StatusUnprocessableEntity, event, 1,
+			fmt.Sprintf("Choose between %d and %d tickets.", ticketing.MinPerBooking, ticketing.MaxPerBooking))
+	case errors.Is(err, ticketing.ErrSoldOut), errors.Is(err, ticketing.ErrEventStarted):
 		// Reload so the panel shows the seats that are actually left.
-		if fresh, ferr := a.TheTicket.GetEventByID(ctx, event.Id); ferr == nil {
+		if fresh, ferr := a.Ticketing.Event(r.Context(), event.Id, who); ferr == nil {
 			event = fresh
 		}
 		msg := "This event has already started."
 		status := http.StatusUnprocessableEntity
-		if errors.Is(err, theticket.ErrSoldOut) {
+		if errors.Is(err, ticketing.ErrSoldOut) {
 			status = http.StatusConflict
 			msg = "Sorry, those tickets just sold out."
 			if event.AvailableTickets > 0 {
@@ -246,14 +228,14 @@ func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		a.renderBookingPanel(w, r, status, event, qty, msg)
-	case errors.Is(err, theticket.ErrNotFound):
+	case errors.Is(err, ticketing.ErrNotFound):
 		a.notFound(w, r)
 	default:
 		a.serverError(w, err)
 	}
 }
 
-func (a *Application) renderBookingPanel(w http.ResponseWriter, r *http.Request, status int, e *model.Event, qty int, msg string) {
+func (a *Application) renderBookingPanel(w http.ResponseWriter, r *http.Request, status int, e *ticketing.Event, qty int, msg string) {
 	panel := newBookingPanel(e, a.currentUser(r), qty, msg, inviteQuery(r, e))
 	if err := a.Templates.RenderPartial(w, status, "event.tmpl", "booking_panel", panel); err != nil {
 		a.serverError(w, err)
@@ -285,19 +267,19 @@ func newEventForm() eventForm {
 		Submit:     "Publish event",
 		Action:     "/event/new",
 		CancelURL:  "/my/events",
-		Values:     eventFormValues{Category: EventCategories[0], Visibility: model.EventPublic},
+		Values:     eventFormValues{Category: ticketing.Categories[0], Visibility: ticketing.Public},
 		Errors:     map[string]string{},
-		Categories: EventCategories,
+		Categories: ticketing.Categories,
 	}
 }
 
-func editEventForm(e *model.Event) eventForm {
+func editEventForm(e *ticketing.Event) eventForm {
 	f := newEventForm()
 	f.Heading, f.Submit = "Edit event", "Save changes"
 	f.Action = "/event/" + e.Id + "/edit"
 	f.CancelURL = "/event/" + e.Id
 	f.EventID = e.Id
-	f.Sold = e.TotalCapacity - e.AvailableTickets
+	f.Sold = e.Sold()
 	f.Values = eventFormValues{
 		EventName:     e.EventName,
 		Location:      e.Location,
@@ -399,7 +381,7 @@ func parsePriceCents(s string) (int, error) {
 		}
 	}
 	dollars, err := strconv.Atoi(whole)
-	if err != nil || dollars > maxPriceCents/100 {
+	if err != nil || dollars > ticketing.MaxPriceCents/100 {
 		return 0, errors.New("out of range")
 	}
 	cents := 0
@@ -434,17 +416,17 @@ func (a *Application) CreateEventFormHandler(w http.ResponseWriter, r *http.Requ
 	values, in, verr := parseEventForm(w, r)
 	form.Values = values
 	if verr == nil {
-		var event *model.Event
-		if event, verr = in.toEvent(time.Now()); verr == nil {
-			event.OrganizerId = &userID
-			ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-			defer cancel()
-			if err := a.TheTicket.InsertT(ctx, event); err != nil {
-				a.serverError(w, err)
-				return
-			}
+		event, err := a.Ticketing.Publish(r.Context(), userID, ticketing.Details(in))
+		var invalid *ticketing.InvalidError
+		switch {
+		case err == nil:
 			w.Header().Set("HX-Redirect", "/event/"+event.Id+"?msg=created")
 			w.WriteHeader(http.StatusOK)
+			return
+		case errors.As(err, &invalid):
+			verr = fieldError(invalid.Field, invalid.Message)
+		default:
+			a.serverError(w, err)
 			return
 		}
 	}
@@ -454,13 +436,13 @@ func (a *Application) CreateEventFormHandler(w http.ResponseWriter, r *http.Requ
 
 // ownedEvent loads the {id} event for its organizer. Anyone else gets the
 // 404 page, so drafts of other people's edit URLs reveal nothing.
-func (a *Application) ownedEvent(w http.ResponseWriter, r *http.Request) (*model.Event, bool) {
+func (a *Application) ownedEvent(w http.ResponseWriter, r *http.Request) (*ticketing.Event, bool) {
 	event, ok := a.pageEvent(w, r)
 	if !ok {
 		return nil, false
 	}
 	userID, _ := extractUserFromContext(r.Context())
-	if event.OrganizerId == nil || *event.OrganizerId != userID {
+	if !event.OrganizedBy(userID) {
 		a.notFound(w, r)
 		return nil, false
 	}
@@ -486,26 +468,23 @@ func (a *Application) UpdateEventFormHandler(w http.ResponseWriter, r *http.Requ
 	values, in, verr := parseEventForm(w, r)
 	form.Values = values
 	if verr == nil {
-		var updated *model.Event
-		if updated, verr = in.toEvent(time.Now()); verr == nil {
-			updated.Id = event.Id
-			ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-			defer cancel()
-			_, err := a.TheTicket.UpdateEvent(ctx, updated, *event.OrganizerId)
-			switch {
-			case err == nil:
-				w.Header().Set("HX-Redirect", "/event/"+event.Id+"?msg=updated")
-				w.WriteHeader(http.StatusOK)
-				return
-			case errors.Is(err, theticket.ErrCapacityTooLow):
-				verr = fieldError("totalCapacity", fmt.Sprintf("%d tickets are already sold, so capacity can't be lower than that.", form.Sold))
-			case errors.Is(err, theticket.ErrNotFound), errors.Is(err, theticket.ErrForbidden):
-				a.notFound(w, r)
-				return
-			default:
-				a.serverError(w, err)
-				return
-			}
+		_, err := a.Ticketing.Update(r.Context(), event.Id, *event.OrganizerId, ticketing.Details(in))
+		var invalid *ticketing.InvalidError
+		switch {
+		case err == nil:
+			w.Header().Set("HX-Redirect", "/event/"+event.Id+"?msg=updated")
+			w.WriteHeader(http.StatusOK)
+			return
+		case errors.As(err, &invalid):
+			verr = fieldError(invalid.Field, invalid.Message)
+		case errors.Is(err, ticketing.ErrCapacityTooLow):
+			verr = fieldError("totalCapacity", fmt.Sprintf("%d tickets are already sold, so capacity can't be lower than that.", form.Sold))
+		case errors.Is(err, ticketing.ErrNotFound), errors.Is(err, ticketing.ErrForbidden):
+			a.notFound(w, r)
+			return
+		default:
+			a.serverError(w, err)
+			return
 		}
 	}
 	form.Errors[verr.Field] = verr.Message
@@ -523,9 +502,7 @@ func (a *Application) DeleteEventFormHandler(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.TheTicket.DeleteEvent(ctx, event.Id, *event.OrganizerId); err != nil {
+	if err := a.Ticketing.Delete(r.Context(), event.Id, *event.OrganizerId); err != nil {
 		a.storeError(w, err)
 		return
 	}
@@ -539,9 +516,7 @@ func (a *Application) ResetInviteHandler(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if _, err := a.TheTicket.ResetInvite(ctx, event.Id, *event.OrganizerId); err != nil {
+	if err := a.Ticketing.ResetInvite(r.Context(), event.Id, *event.OrganizerId); err != nil {
 		a.storeError(w, err)
 		return
 	}
@@ -552,7 +527,7 @@ func (a *Application) ResetInviteHandler(w http.ResponseWriter, r *http.Request)
 // ---- My Events and My Tickets ----
 
 type myEventRow struct {
-	Event   *model.Event
+	Event   *ticketing.Event
 	Card    EventCard
 	Sold    int
 	Started bool
@@ -560,9 +535,7 @@ type myEventRow struct {
 
 func (a *Application) MyEventsPageHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := extractUserFromContext(r.Context())
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	events, err := a.TheTicket.GetEventsByOrganizer(ctx, userID)
+	events, err := a.Ticketing.OrganizedBy(r.Context(), userID)
 	if err != nil {
 		a.serverError(w, err)
 		return
@@ -573,8 +546,8 @@ func (a *Application) MyEventsPageHandler(w http.ResponseWriter, r *http.Request
 		rows = append(rows, myEventRow{
 			Event:   e,
 			Card:    buildEventCard(e),
-			Sold:    e.TotalCapacity - e.AvailableTickets,
-			Started: !e.StartTime.After(now),
+			Sold:    e.Sold(),
+			Started: e.Started(now),
 		})
 	}
 	data := a.pageData(r, "events")
@@ -583,26 +556,24 @@ func (a *Application) MyEventsPageHandler(w http.ResponseWriter, r *http.Request
 }
 
 type ticketRow struct {
-	Ticket    *model.Ticket
+	Ticket    *ticketing.Ticket
 	Cancelled bool
 	Started   bool
 	Error     string
 }
 
-func newTicketRow(t *model.Ticket, errMsg string) ticketRow {
+func newTicketRow(t *ticketing.Ticket, errMsg string) ticketRow {
 	return ticketRow{
 		Ticket:    t,
-		Cancelled: t.Status == model.TicketCancelled,
-		Started:   !t.StartTime.After(time.Now()),
+		Cancelled: t.IsCancelled(),
+		Started:   t.Started(time.Now()),
 		Error:     errMsg,
 	}
 }
 
 func (a *Application) MyTicketsPageHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := extractUserFromContext(r.Context())
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	tickets, err := a.TheTicket.GetTicketsByUser(ctx, userID)
+	tickets, err := a.Ticketing.Tickets(r.Context(), userID)
 	if err != nil {
 		a.serverError(w, err)
 		return
@@ -624,18 +595,15 @@ func (a *Application) CancelTicketFormHandler(w http.ResponseWriter, r *http.Req
 		a.notFound(w, r)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-
 	status, msg := http.StatusOK, ""
-	err := a.TheTicket.CancelTicket(ctx, ticketID, userID)
+	err := a.Ticketing.CancelTicket(r.Context(), ticketID, userID)
 	switch {
 	case err == nil:
-	case errors.Is(err, theticket.ErrEventStarted):
+	case errors.Is(err, ticketing.ErrEventStarted):
 		status, msg = http.StatusUnprocessableEntity, "This event has started, so the booking can't be cancelled."
-	case errors.Is(err, theticket.ErrAlreadyCancelled):
+	case errors.Is(err, ticketing.ErrAlreadyCancelled):
 		status = http.StatusConflict
-	case errors.Is(err, theticket.ErrNotFound):
+	case errors.Is(err, ticketing.ErrNotFound):
 		a.notFound(w, r)
 		return
 	default:
@@ -643,7 +611,7 @@ func (a *Application) CancelTicketFormHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	tickets, err := a.TheTicket.GetTicketsByUser(ctx, userID)
+	tickets, err := a.Ticketing.Tickets(r.Context(), userID)
 	if err != nil {
 		a.serverError(w, err)
 		return

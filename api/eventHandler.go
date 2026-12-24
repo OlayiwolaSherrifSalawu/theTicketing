@@ -1,16 +1,53 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/google/uuid"
 )
 
 const eventBodyLimit = 64 << 10
+
+// eventJSON is an event as the API sends it. Its fields match ticketing.Event
+// so one converts to the other.
+type eventJSON struct {
+	Id               string    `json:"id"`
+	ArtistId         *string   `json:"artistid,omitempty"`
+	Location         string    `json:"location"`
+	StartTime        time.Time `json:"date"`
+	AvailableTickets int       `json:"availableTickets"`
+	TicketsTypes     string    `json:"ticketsTypes"`
+	EventName        string    `json:"eventName"`
+	TotalCapacity    int       `json:"totalCapacity"`
+	OrganizerId      *string   `json:"organizerId,omitempty"`
+	Description      string    `json:"description"`
+	Category         string    `json:"category"`
+	PriceCents       int       `json:"priceCents"`
+	ImageURL         string    `json:"imageUrl"`
+	Visibility       string    `json:"visibility"`
+	StreamURL        string    `json:"streamUrl"`
+	InviteToken      string    `json:"inviteToken,omitempty"`
+}
+
+// newEventJSON includes the invite token only when userID organizes the event.
+func newEventJSON(e *ticketing.Event, userID string) eventJSON {
+	out := eventJSON(*e)
+	if !e.OrganizedBy(userID) {
+		out.InviteToken = ""
+	}
+	return out
+}
+
+func newEventsJSON(events []*ticketing.Event, userID string) []eventJSON {
+	out := make([]eventJSON, 0, len(events))
+	for _, e := range events {
+		out = append(out, newEventJSON(e, userID))
+	}
+	return out
+}
 
 // CreateEvent publishes an event owned by the logged-in user.
 func (a *Application) CreateEvent(w http.ResponseWriter, r *http.Request) {
@@ -20,20 +57,12 @@ func (a *Application) CreateEvent(w http.ResponseWriter, r *http.Request) {
 		a.clientErrorJSON(w, http.StatusBadRequest, "", "Request body must be valid JSON.")
 		return
 	}
-	event, verr := in.toEvent(time.Now())
-	if verr != nil {
-		a.clientErrorJSON(w, http.StatusUnprocessableEntity, verr.Field, verr.Message)
-		return
-	}
-	event.OrganizerId = &userID
-
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.TheTicket.InsertT(ctx, event); err != nil {
+	event, err := a.Ticketing.Publish(r.Context(), userID, ticketing.Details(in))
+	if err != nil {
 		a.storeError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusCreated, event); err != nil {
+	if err := writeJSON(w, http.StatusCreated, newEventJSON(event, userID)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -47,17 +76,12 @@ func (a *Application) GetEvent(w http.ResponseWriter, r *http.Request) {
 		a.clientErrorJSON(w, http.StatusBadRequest, verr.Field, verr.Message)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	events, err := a.TheTicket.GetAllEvents(ctx, filter)
+	events, err := a.Ticketing.List(r.Context(), filter)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-	for _, e := range events {
-		e.InviteToken = ""
-	}
-	if err := writeJSON(w, http.StatusOK, events); err != nil {
+	if err := writeJSON(w, http.StatusOK, newEventsJSON(events, "")); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -67,25 +91,13 @@ func (a *Application) GetEventByID(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	event, err := a.TheTicket.GetEventByID(ctx, id)
+	userID, _ := a.authenticate(r)
+	event, err := a.Ticketing.Event(r.Context(), id, viewer(r, userID))
 	if err != nil {
 		a.storeError(w, err)
 		return
 	}
-	userID, _ := a.authenticate(r)
-	if ok, err := a.canView(ctx, r, event, userID); err != nil {
-		a.serverError(w, err)
-		return
-	} else if !ok {
-		a.storeError(w, theticket.ErrNotFound)
-		return
-	}
-	if !organizes(event, userID) {
-		event.InviteToken = ""
-	}
-	if err := writeJSON(w, http.StatusOK, event); err != nil {
+	if err := writeJSON(w, http.StatusOK, newEventJSON(event, userID)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -102,21 +114,12 @@ func (a *Application) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 		a.clientErrorJSON(w, http.StatusBadRequest, "", "Request body must be valid JSON.")
 		return
 	}
-	event, verr := in.toEvent(time.Now())
-	if verr != nil {
-		a.clientErrorJSON(w, http.StatusUnprocessableEntity, verr.Field, verr.Message)
-		return
-	}
-	event.Id = id
-
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	updated, err := a.TheTicket.UpdateEvent(ctx, event, userID)
+	updated, err := a.Ticketing.Update(r.Context(), id, userID, ticketing.Details(in))
 	if err != nil {
 		a.storeError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusOK, updated); err != nil {
+	if err := writeJSON(w, http.StatusOK, newEventJSON(updated, userID)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -127,9 +130,7 @@ func (a *Application) DeleteEvent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	if err := a.TheTicket.DeleteEvent(ctx, id, userID); err != nil {
+	if err := a.Ticketing.Delete(r.Context(), id, userID); err != nil {
 		a.storeError(w, err)
 		return
 	}
@@ -139,14 +140,12 @@ func (a *Application) DeleteEvent(w http.ResponseWriter, r *http.Request) {
 // MyEventsHandler lists the events the logged-in user organises.
 func (a *Application) MyEventsHandler(w http.ResponseWriter, r *http.Request) {
 	userID, _ := extractUserFromContext(r.Context())
-	ctx, cancel := context.WithTimeout(r.Context(), dbTimeout)
-	defer cancel()
-	events, err := a.TheTicket.GetEventsByOrganizer(ctx, userID)
+	events, err := a.Ticketing.OrganizedBy(r.Context(), userID)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-	if err := writeJSON(w, http.StatusOK, events); err != nil {
+	if err := writeJSON(w, http.StatusOK, newEventsJSON(events, userID)); err != nil {
 		a.ErroMessage.Println(err)
 	}
 }
@@ -163,18 +162,18 @@ func (a *Application) pathID(w http.ResponseWriter, r *http.Request) (string, bo
 }
 
 // eventFilters reads the list filters and pagination from the query string.
-func eventFilters(r *http.Request) (theticket.EventFilter, *apiError) {
+func eventFilters(r *http.Request) (ticketing.Filter, *apiError) {
 	q := r.URL.Query()
-	f := theticket.EventFilter{
+	f := ticketing.Filter{
 		Name:     q.Get("eventName"),
 		Location: q.Get("location"),
 		Category: q.Get("category"),
 		Upcoming: q.Get("upcoming") == "true",
-		Limit:    theticket.DefaultPageSize,
+		Limit:    ticketing.DefaultPageSize,
 	}
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > theticket.MaxPageSize {
+		if err != nil || n < 1 || n > ticketing.MaxPageSize {
 			return f, fieldError("limit", "limit must be between 1 and 100.")
 		}
 		f.Limit = n

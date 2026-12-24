@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
 
@@ -22,10 +22,10 @@ type EventCard struct {
 	ImageURL    string
 }
 
-func buildEventCard(e *model.Event) EventCard {
+func buildEventCard(e *ticketing.Event) EventCard {
 	status, statusClass := "Available", "bg-emerald-50 text-emerald-700"
 	switch {
-	case e.AvailableTickets <= 0:
+	case e.SoldOut():
 		status, statusClass = "Sold Out", "bg-ink-faint/20 text-ink-soft"
 	case e.AvailableTickets <= 15:
 		status, statusClass = fmt.Sprintf("%d left", e.AvailableTickets), "bg-amber-50 text-amber-700"
@@ -45,7 +45,7 @@ func buildEventCard(e *model.Event) EventCard {
 	}
 }
 
-func buildEventCards(events []*model.Event) []EventCard {
+func buildEventCards(events []*ticketing.Event) []EventCard {
 	cards := make([]EventCard, 0, len(events))
 	for _, e := range events {
 		cards = append(cards, buildEventCard(e))

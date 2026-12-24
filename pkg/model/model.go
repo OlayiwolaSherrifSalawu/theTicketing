@@ -1,59 +1,6 @@
 package model
 
-import (
-	"time"
-)
-
-// data model Define Data model
-
-type Event struct {
-	Id               string    `json:"id"`
-	AritistId        *string   `json:"artistid,omitempty"`
-	Location         string    `json:"location"`
-	StartTime        time.Time `json:"date"`
-	AvailableTickets int       `json:"availableTickets"`
-	TicketsTypes     string    `json:"ticketsTypes"`
-	EventName        string    `json:"eventName"`
-	TotalCapacity    int       `json:"totalCapacity"`
-	OrganizerId      *string   `json:"organizerId,omitempty"`
-	Description      string    `json:"description"`
-	Category         string    `json:"category"`
-	PriceCents       int       `json:"priceCents"`
-	ImageURL         string    `json:"imageUrl"`
-	Visibility       string    `json:"visibility"`
-	StreamURL        string    `json:"streamUrl"`
-	// InviteToken unlocks a private event. Handlers clear it before
-	// sending the event to anyone but its organizer.
-	InviteToken string `json:"inviteToken,omitempty"`
-}
-
-const (
-	EventPublic  = "public"
-	EventPrivate = "private"
-)
-
-func (e *Event) IsPrivate() bool { return e.Visibility == EventPrivate }
-
-// Ticket is one booking: a user holding Quantity seats for an event.
-// EventName, StartTime and Location are denormalised from events when
-// listing a user's tickets, so the client needs no second request.
-type Ticket struct {
-	Id         string    `json:"id"`
-	EventId    string    `json:"eventId"`
-	UserId     string    `json:"userId"`
-	Quantity   int       `json:"quantity"`
-	TotalCents int       `json:"totalCents"`
-	Status     string    `json:"status"`
-	CreatedAt  time.Time `json:"createdAt"`
-	EventName  string    `json:"eventName,omitempty"`
-	StartTime  time.Time `json:"eventDate,omitempty"`
-	Location   string    `json:"location,omitempty"`
-}
-
-const (
-	TicketConfirmed = "confirmed"
-	TicketCancelled = "cancelled"
-)
+// The artist dataset that cmd/seed imports.
 
 type Artists struct {
 	ArtistId     string   `json:"-"`

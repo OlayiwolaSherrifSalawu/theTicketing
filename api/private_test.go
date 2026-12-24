@@ -13,7 +13,7 @@ import (
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/google/uuid"
 )
 
@@ -53,10 +53,10 @@ func TestPrivateEvents(t *testing.T) {
 	}
 	host, guest, stranger := newUser(), newUser(), newUser()
 	name := "Secret " + uuid.NewString()[:8]
-	e := &model.Event{EventName: name, Location: "Yaba", StartTime: time.Now().Add(48 * time.Hour), TotalCapacity: 10,
+	e := &ticketing.Event{EventName: name, Location: "Yaba", StartTime: time.Now().Add(48 * time.Hour), TotalCapacity: 10,
 		AvailableTickets: 10, Category: "Tech", TicketsTypes: "FREE", OrganizerId: &host,
-		Visibility: model.EventPrivate, StreamURL: "https://stream.example/live"}
-	if err := app.TheTicket.InsertT(ctx, e); err != nil {
+		Visibility: ticketing.Private, StreamURL: "https://stream.example/live"}
+	if err := app.Ticketing.Events.Add(ctx, e); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Exec("DELETE FROM events WHERE id = $1", e.Id) })
@@ -129,7 +129,7 @@ func TestPrivateEvents(t *testing.T) {
 	// An update that doesn't mention visibility must not publish the event.
 	e2 := *e
 	e2.Visibility = ""
-	if got, err := app.TheTicket.UpdateEvent(ctx, &e2, host); err != nil || !got.IsPrivate() {
+	if got, err := app.Ticketing.Events.Update(ctx, &e2, host); err != nil || !got.IsPrivate() {
 		t.Errorf("update without visibility: %+v, %v", got, err)
 	}
 

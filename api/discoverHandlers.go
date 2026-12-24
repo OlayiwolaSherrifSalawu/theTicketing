@@ -11,9 +11,8 @@ import (
 	"strings"
 	"time"
 
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/discover"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model"
-	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/pkg/model/theticket"
 )
 
 const (
@@ -55,7 +54,7 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	if km, err := strconv.Atoi(q.Get("km")); err == nil && slices.Contains(radiusChoices, km) {
 		s.Radius = km
 	}
-	if slices.Contains(EventCategories, q.Get("category")) {
+	if slices.Contains(ticketing.Categories, q.Get("category")) {
 		s.Category = q.Get("category")
 	}
 
@@ -67,7 +66,7 @@ func (a *Application) DiscoverHandler(w http.ResponseWriter, r *http.Request) {
 	data["Search"] = &s
 	data["Known"] = known
 	data["Places"] = discover.Places
-	data["Categories"] = EventCategories
+	data["Categories"] = ticketing.Categories
 	data["Radii"] = radiusChoices
 	if known {
 		if err := a.discoverResults(r, s, place, data); err != nil {
@@ -152,13 +151,13 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 	}
 
 	// Our own events have no coordinates, so match on the location text.
-	mine, err := a.TheTicket.GetAllEvents(ctx, theticket.EventFilter{
-		Name: s.Text, Location: place.Name, Category: s.Category, Upcoming: true, Limit: theticket.MaxPageSize,
+	mine, err := a.Ticketing.List(ctx, ticketing.Filter{
+		Name: s.Text, Location: place.Name, Category: s.Category, Upcoming: true, Limit: ticketing.MaxPageSize,
 	})
 	if err != nil {
 		return err
 	}
-	mine = slices.DeleteFunc(mine, func(e *model.Event) bool {
+	mine = slices.DeleteFunc(mine, func(e *ticketing.Event) bool {
 		return (free != nil && *free != (e.PriceCents == 0)) || (!to.IsZero() && !e.StartTime.Before(to)) || e.StartTime.Before(from)
 	})
 	data["Own"] = buildEventCards(mine[:min(len(mine), maxOwnEvents)])
