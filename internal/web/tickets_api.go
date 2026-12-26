@@ -22,6 +22,7 @@ type ticketJSON struct {
 	EventName  string    `json:"eventName,omitempty"`
 	StartTime  time.Time `json:"eventDate"`
 	Location   string    `json:"location,omitempty"`
+	Category   string    `json:"category,omitempty"`
 }
 
 // BookTicketsHandler books seats on the event in the path for the

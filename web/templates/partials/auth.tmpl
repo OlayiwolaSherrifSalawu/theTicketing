@@ -1,0 +1,13 @@
+{{/* What the sign-up, login and password pages share. */}}
+{{define "auth_poster"}}
+<aside class="poster">
+  <h2>Everything you book, in date order.</h2>
+  {{if .Soon}}
+  <ul aria-label="Coming up">
+    {{range .Soon}}<li><a href="/event/{{.ID}}" class="hover:underline"><b>{{template "poster_part" (part .Poster "day" "2")}} {{template "poster_part" (part .Poster "month-short" "Jan")}}</b><span class="min-w-0 truncate">{{.Name}}</span></a></li>{{end}}
+  </ul>
+  {{end}}
+</aside>
+{{end}}
+
+{{define "show_button"}}<button type="button" data-show="{{.}}" aria-controls="{{.}}" aria-label="Show password">Show</button>{{end}}

@@ -1,20 +1,4 @@
-{{/* Stands in for a missing picture: the event's date, as a ticket stub. */}}
-{{define "poster"}}
-<div class="relative h-44 border-b-2 border-dashed border-brand-500/40 bg-brand-100 text-brand-700" aria-hidden="true">
-  <div class="flex h-full items-center gap-4 px-6">
-    <span class="text-8xl leading-none font-bold tracking-tighter tabular-nums">{{template "poster_part" (part . "day" "2")}}</span>
-    <span class="text-xl leading-tight font-semibold">{{template "poster_part" (part . "month" "January")}}<br />{{template "poster_part" (part . "weekday" "Monday")}}</span>
-  </div>
-  <span class="absolute -bottom-3 -left-3 h-6 w-6 rounded-full border border-hairline bg-brand-50"></span>
-  <span class="absolute -right-3 -bottom-3 h-6 w-6 rounded-full border border-hairline bg-brand-50"></span>
-</div>
-{{end}}
-
-{{define "poster_small"}}
-<div class="flex h-20 w-full items-center justify-center gap-2 rounded-lg bg-brand-100 text-brand-700 sm:w-32" aria-hidden="true">
-  <span class="text-4xl leading-none font-bold tracking-tight tabular-nums">{{template "poster_part" (part . "day" "2")}}</span>
-  <span class="text-sm font-semibold">{{template "poster_part" (part . "month-short" "Jan")}}</span>
-</div>
-{{end}}
+{{/* Stands in for a missing picture: the event's date, writ large. */}}
+{{define "poster"}}<div class="big-date" aria-hidden="true"><b>{{template "poster_part" (part . "day" "2")}}</b><span>{{template "poster_part" (part . "month" "January")}}<br />{{template "poster_part" (part . "weekday" "Monday")}}</span></div>{{end}}
 
 {{define "poster_part"}}{{if .Local}}<time datetime="{{isoTime .At}}" data-local="{{.Kind}}">{{.Text}}</time>{{else}}{{.Text}}{{end}}{{end}}

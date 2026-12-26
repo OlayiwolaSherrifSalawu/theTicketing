@@ -1,11 +1,11 @@
 {{define "link_form"}}
 {{if not .Details}}
 <form hx-post="/discover/add/details" hx-target="#link-form-wrapper" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]" class="group" novalidate>
-  <label for="url" class="mb-1.5 block text-sm font-medium text-ink">Event link</label>
+  <label for="url" class="label">Event link</label>
   <div class="flex flex-col gap-3 sm:flex-row">
     <input id="url" name="url" type="url" inputmode="url" required maxlength="2000" autocomplete="off" value="{{.Values.URL}}" placeholder="https://…"
       class="sm:flex-1 {{template "field_class" .Errors.url}}" {{if .Errors.url}}aria-invalid="true" aria-describedby="url-error"{{end}} />
-    <button type="submit" class="shrink-0 rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"><span class="group-[.htmx-request]:hidden">Continue</span><span class="hidden group-[.htmx-request]:inline">Reading the page…</span></button>
+    <button type="submit" class="btn shrink-0"><span class="group-[.htmx-request]:hidden">Continue</span><span class="hidden group-[.htmx-request]:inline">Reading the page…</span></button>
   </div>
   <div id="url-error" role="alert">{{template "field_error" .Errors.url}}</div>
 </form>
@@ -15,13 +15,13 @@
   <input type="hidden" name="imageUrl" value="{{.Values.ImageURL}}" />
   <div class="border-b border-hairline pb-5">
     <p class="text-sm break-all text-ink">{{.Values.URL}}</p>
-    <a href="/discover/add" class="mt-1 inline-block text-sm font-semibold text-brand-600 hover:text-brand-700">Use a different link</a>
+    <a href="/discover/add" class="link mt-1">Use a different link</a>
     {{template "field_error" .Errors.url}}
     {{if .Note}}<p role="status" class="mt-3 text-sm text-ink-soft">{{.Note}}</p>{{end}}
   </div>
 
   <div>
-    <label for="title" class="mb-1.5 block text-sm font-medium text-ink">Event name</label>
+    <label for="title" class="label">Event name</label>
     <input id="title" name="title" type="text" required maxlength="255" value="{{.Values.Title}}" class="{{template "field_class" .Errors.title}}"
       {{if .Errors.title}}aria-invalid="true" aria-describedby="title-error"{{end}} />
     <div id="title-error">{{template "field_error" .Errors.title}}</div>
@@ -29,7 +29,7 @@
 
   <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
     <div>
-      <label for="place" class="mb-1.5 block text-sm font-medium text-ink">Area</label>
+      <label for="place" class="label">Area</label>
       {{$place := .Values.Place}}
       <select id="place" name="place" required class="{{template "field_class" .Errors.place}}" {{if .Errors.place}}aria-invalid="true" aria-describedby="place-error"{{end}}>
         <option value="">Choose the nearest place</option>
@@ -38,26 +38,26 @@
       <div id="place-error">{{template "field_error" .Errors.place}}</div>
     </div>
     <div>
-      <label for="venue" class="mb-1.5 block text-sm font-medium text-ink">Venue <span class="font-normal text-ink-soft">(optional)</span></label>
+      <label for="venue" class="label">Venue <span class="font-normal text-ink-soft">(optional)</span></label>
       <input id="venue" name="venue" type="text" maxlength="255" value="{{.Values.Venue}}" class="{{template "field_class" ""}}" />
     </div>
   </div>
 
   <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
     <div>
-      <label for="date" class="mb-1.5 block text-sm font-medium text-ink">Date</label>
+      <label for="date" class="label">Date</label>
       <input id="date" name="date" type="date" required value="{{.Values.Date}}" class="{{template "field_class" .Errors.date}}"
         {{if .Errors.date}}aria-invalid="true" aria-describedby="date-error"{{end}} />
       <div id="date-error">{{template "field_error" .Errors.date}}</div>
     </div>
     <div>
-      <label for="time" class="mb-1.5 block text-sm font-medium text-ink">Local time <span class="font-normal text-ink-soft">(optional)</span></label>
+      <label for="time" class="label">Local time <span class="font-normal text-ink-soft">(optional)</span></label>
       <input id="time" name="time" type="time" value="{{.Values.Time}}" class="{{template "field_class" .Errors.time}}"
         {{if .Errors.time}}aria-invalid="true" aria-describedby="time-error"{{end}} />
       <div id="time-error">{{template "field_error" .Errors.time}}</div>
     </div>
     <div>
-      <label for="endDate" class="mb-1.5 block text-sm font-medium text-ink">Last day <span class="font-normal text-ink-soft">(optional)</span></label>
+      <label for="endDate" class="label">Last day <span class="font-normal text-ink-soft">(optional)</span></label>
       <input id="endDate" name="endDate" type="date" value="{{.Values.EndDate}}" class="{{template "field_class" .Errors.endDate}}"
         {{if .Errors.endDate}}aria-invalid="true" aria-describedby="endDate-error"{{end}} />
       <div id="endDate-error">{{template "field_error" .Errors.endDate}}</div>
@@ -66,7 +66,7 @@
 
   <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
     <div>
-      <label for="category" class="mb-1.5 block text-sm font-medium text-ink">Category</label>
+      <label for="category" class="label">Category</label>
       {{$cat := .Values.Category}}
       <select id="category" name="category" required class="{{template "field_class" .Errors.category}}" {{if .Errors.category}}aria-invalid="true" aria-describedby="category-error"{{end}}>
         <option value="">Choose one</option>
@@ -75,7 +75,7 @@
       <div id="category-error">{{template "field_error" .Errors.category}}</div>
     </div>
     <div>
-      <label for="price" class="mb-1.5 block text-sm font-medium text-ink">Price</label>
+      <label for="price" class="label">Price</label>
       <select id="price" name="price" class="{{template "field_class" ""}}">
         <option value="">Not sure</option>
         <option value="free" {{if eq .Values.Price "free"}}selected{{end}}>Free</option>
@@ -85,7 +85,7 @@
   </div>
 
   <div class="flex justify-end border-t border-hairline pt-6">
-    <button type="submit" class="w-full rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:w-auto">Add to Near you</button>
+    <button type="submit" class="btn w-full sm:w-auto">Add to Near you</button>
   </div>
 </form>
 {{end}}

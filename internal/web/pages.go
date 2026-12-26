@@ -16,6 +16,7 @@ import (
 // flashMessages are the only messages ?msg= can show, so the query string
 // can't be used to put arbitrary text on the page.
 var flashMessages = map[string]string{
+	"welcome":         "Your account is ready, and you're logged in.",
 	"created":         "Your event is live.",
 	"updated":         "Changes saved.",
 	"deleted":         "Event deleted.",

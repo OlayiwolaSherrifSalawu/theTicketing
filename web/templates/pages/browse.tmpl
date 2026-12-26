@@ -3,62 +3,29 @@
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="w-full">
-<form
-  id="event-search"
-  hx-get="/events-partial"
-  hx-target="#events-grid"
-  hx-swap="innerHTML"
-  hx-trigger="submit, change"
-  action="/events"
->
-  <header class="bg-brand-50 px-4 py-14 text-center">
-    <h1 class="text-4xl font-bold text-ink">Find an event</h1>
-    <p class="mt-3 text-ink-soft">Search by name or place, or pick a category.</p>
-
-    <div class="mx-auto mt-8 flex max-w-2xl flex-col gap-3 rounded-2xl border border-hairline bg-white p-3 shadow-sm sm:flex-row">
-      <label class="sr-only" for="search-name">Event name</label>
-      <input
-        id="search-name" type="search" name="eventName" value="{{.Query}}"
-        placeholder="What are you looking for?"
-        class="flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500"
-      />
-      <label class="sr-only" for="search-location">Location</label>
-      <input
-        id="search-location" type="search" name="location" value="{{.Location}}"
-        placeholder="Where?"
-        class="flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500"
-      />
-      <button type="submit" class="rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
-        Search Events
-      </button>
+<main>
+  <form id="event-search" class="band" hx-get="/events-partial" hx-target="#events-grid" hx-swap="innerHTML transition:true" hx-trigger="submit, change" action="/events">
+    <div class="w">
+      <h1>Find an event</h1>
+      <div class="seek mt-6">
+        <input type="search" name="eventName" value="{{.Query}}" aria-label="Event name" placeholder="Event name" class="field" />
+        <input type="search" name="location" value="{{.Location}}" aria-label="City or area" placeholder="City or area" class="field" />
+        <button type="submit" class="btn">Search</button>
+      </div>
+      <fieldset class="cats">
+        <legend class="sr-only">Category</legend>
+        {{$current := .Category}}
+        <label><input type="radio" name="category" value="" class="sr-only"{{if eq $current ""}} checked{{end}} /><span>All</span></label>
+        {{range .Categories}}<label><input type="radio" name="category" value="{{.}}" class="sr-only"{{if eq $current .}} checked{{end}} /><span>{{.}}</span></label>{{end}}
+      </fieldset>
     </div>
-  </header>
+  </form>
 
-  <section class="mx-auto max-w-6xl px-4 pt-8">
-    <fieldset class="flex flex-wrap gap-2">
-      <legend class="sr-only">Category</legend>
-      {{$current := .Category}}
-      <label class="cursor-pointer">
-        <input type="radio" name="category" value="" class="peer sr-only" {{if eq $current ""}}checked{{end}} />
-        <span class="block rounded-full border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink-soft hover:text-ink peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500">All Events</span>
-      </label>
-      {{range .Categories}}
-      <label class="cursor-pointer">
-        <input type="radio" name="category" value="{{.}}" class="peer sr-only" {{if eq $current .}}checked{{end}} />
-        <span class="block rounded-full border border-hairline bg-white px-4 py-2 text-sm font-medium text-ink-soft hover:text-ink peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-500">{{.}}</span>
-      </label>
-      {{end}}
-    </fieldset>
+  <section class="w page">
+    {{template "flash" .}}
+    <h2 class="sr-only">Upcoming events</h2>
+    <div id="events-grid" class="grid-cards" aria-live="polite">{{template "event_grid" .}}</div>
   </section>
-</form>
-
-<section class="mx-auto max-w-6xl px-4 py-8">
-  <h2 class="mb-4 text-xl font-bold text-ink">Upcoming Events</h2>
-  <div id="events-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
-    {{template "event_grid" .}}
-  </div>
-</section>
 </main>
 
 {{template "footer" .}}

@@ -148,6 +148,20 @@ func TestEndToEnd(t *testing.T) {
 		}
 	}
 
+	// The sign-up page logs you in and takes you where you were going.
+	newcomer := newClient(t)
+	form, _ := json.Marshal(map[string]string{"userName": "n" + newcomer.email[:8], "emailAddress": newcomer.email,
+		"password": "password123", "confirmPassword": "password123", "next": "/my/tickets"})
+	joined, err := newcomer.Post(srv.URL+"/signup", "application/json", bytes.NewReader(form))
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined.Body.Close()
+	if joined.StatusCode != http.StatusOK || joined.Header.Get("HX-Redirect") != "/my/tickets" {
+		t.Errorf("sign-up form: %d, goes to %q", joined.StatusCode, joined.Header.Get("HX-Redirect"))
+	}
+	do(t, newcomer, "GET", "/me", nil, http.StatusOK, nil)
+
 	organizer, buyer := newClient(t), newClient(t)
 	signupAndLogin(t, organizer)
 	signupAndLogin(t, buyer)
@@ -213,7 +227,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(page), "$10.00") || !strings.Contains(string(page), "Tech") {
+	if !strings.Contains(string(page), "$10.00") || !strings.Contains(string(page), `data-theme="tech"`) {
 		t.Errorf("events partial missing real price/category:\n%s", page)
 	}
 	do(t, buyer, "GET", "/dashboard", nil, http.StatusOK, nil)

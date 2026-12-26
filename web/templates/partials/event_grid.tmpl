@@ -1,50 +1,36 @@
 {{define "event_grid"}}
 {{if and (not .Events) (le .Page 1)}}
-<div class="col-span-full rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
+<div class="empty col-span-full">
   {{if .Filtered}}
-  <p class="font-semibold text-ink">No events match your search.</p>
-  <p class="mt-1 text-sm text-ink-soft">Try a different name, place or category.</p>
+  <h2>No events match that search</h2>
+  <p>Try a different name, place or category.</p>
+  <a href="/events" class="btn line">See all events</a>
   {{else}}
-  <p class="font-semibold text-ink">No upcoming events yet.</p>
-  <p class="mt-1 text-sm text-ink-soft">Events appear here as soon as organizers publish them.</p>
-  <a href="/event/new" class="mt-4 inline-block rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Create an event</a>
+  <h2>No upcoming events yet</h2>
+  <p>Events appear here as soon as organizers publish them.</p>
+  <a href="/event/new" class="btn">Create an event</a>
   {{end}}
 </div>
 {{end}}
 {{range .Events}}{{template "event_card" .}}{{end}}
 {{if .NextURL}}
 <div id="load-more" class="col-span-full flex justify-center pt-2">
-  <button
-    hx-get="{{.NextURL}}"
-    hx-target="#load-more"
-    hx-swap="outerHTML"
-    class="rounded-lg border border-hairline bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-  >
-    Load more events
-  </button>
+  <button hx-get="{{.NextURL}}" hx-target="#load-more" hx-swap="outerHTML" class="btn line">Load more events</button>
 </div>
 {{end}}
 {{end}}
 
 {{define "event_card"}}
-<a href="/event/{{.ID}}" class="group block overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
-  {{if .ImageURL}}
-  <img src="{{.ImageURL}}" alt="" class="h-44 w-full object-cover" loading="lazy" />
-  {{else}}
-  {{template "poster" .Poster}}
-  {{end}}
-  <div class="p-5">
-    <div class="flex items-center justify-between text-xs font-semibold">
-      <span class="uppercase tracking-wide text-brand-500">{{.Category}}</span>
-      <span class="rounded-full px-2.5 py-1 {{.StatusClass}}">{{.StatusLabel}}</span>
-    </div>
-    <h3 class="mt-2 text-lg font-bold text-ink group-hover:text-brand-600">{{.Name}}</h3>
-    <p class="mt-1 text-sm text-ink-soft"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></p>
-    <p class="mt-0.5 text-sm text-ink-soft">{{.Location}}</p>
-    <div class="mt-4 flex items-center justify-between border-t border-hairline pt-4">
-      <span class="text-xs text-ink-faint">Price</span>
-      <span class="text-base font-bold text-ink">{{.PriceLabel}}</span>
-    </div>
+<a href="/event/{{.ID}}" class="card" data-theme="{{theme .Category}}" data-photo-link>
+  <div class="pic">
+    {{if .ImageURL}}
+    <img src="{{.ImageURL}}" alt="" loading="lazy" />
+    <span class="cal" aria-hidden="true"><b>{{template "poster_part" (part .Poster "day" "2")}}</b>{{template "poster_part" (part .Poster "month-short" "Jan")}}</span>
+    {{else}}{{template "poster" .Poster}}{{end}}
   </div>
+  <h3>{{.Name}}</h3>
+  <p class="mt-1 text-ink-soft"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></p>
+  <p class="m"><span class="min-w-0 text-ink-soft">{{.Location}}</span><b class="shrink-0">{{.PriceLabel}}</b></p>
+  {{if .Status}}<p class="mt-2"><span class="tag{{if .SoldOut}} quiet{{end}}">{{.Status}}</span></p>{{end}}
 </a>
 {{end}}

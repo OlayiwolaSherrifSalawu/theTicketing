@@ -3,28 +3,31 @@
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="mx-auto w-full max-w-2xl px-4 py-10">
-  <h1 class="text-3xl font-bold text-ink">Privacy Policy</h1>
-  <p class="mt-2 text-sm text-ink-soft">Last updated 24 December 2026</p>
+<main>
+  <header class="band"><div class="w narrow">
+    <h1>Privacy Policy</h1>
+  </div></header>
+  <div class="w narrow page">
+  <p class="text-ink-soft">Last updated 24 December 2026</p>
   <p class="mt-6 text-lg leading-relaxed text-ink">What theTicketing keeps about you, why, and who can see it. There are no ads and no analytics trackers.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">What we keep</h2>
+  <h2 class="mt-10 text-2xl">What we keep</h2>
   <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink-soft">
     <li><strong class="font-semibold text-ink">Your account:</strong> email address, username and when you joined. Your password is stored only as a one-way hash, so we can't read it.</li>
     <li><strong class="font-semibold text-ink">What you do here:</strong> events you publish, tickets you book, links you share and reports you send.</li>
     <li><strong class="font-semibold text-ink">Server logs:</strong> the network address, time and page of each request, to keep the site working. Invite codes and coordinates are left out.</li>
   </ul>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Your location</h2>
+  <h2 class="mt-10 text-2xl">Your location</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">Near you asks for your location only when you press “Use my location”. Your browser rounds it to about 1 km before sending it. We use it for that search and don't store it.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Cookies</h2>
+  <h2 class="mt-10 text-2xl">Cookies</h2>
   <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink-soft">
     <li><strong class="font-semibold text-ink">access</strong> keeps you logged in, for up to 12 hours.</li>
     <li><strong class="font-semibold text-ink">place</strong> remembers the last place you searched on Near you, for up to a year.</li>
   </ul>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Who can see what</h2>
+  <h2 class="mt-10 text-2xl">Who can see what</h2>
   <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-ink-soft">
     <li>Anyone can see public events. Private events are seen only by their organizer, people with the invite link and people with a ticket.</li>
     <li>Organizers see how many tickets are booked, not who booked them.</li>
@@ -32,13 +35,14 @@
     <li>We don't sell your details.</li>
   </ul>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Other sites</h2>
+  <h2 class="mt-10 text-2xl">Other sites</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">The site and its database are hosted by Render. Event pictures load from the sites that hold them, so those sites can see your network address. {{if .CanReset}}If you ask to reset your password, Brevo delivers the email, so it receives your email address and username. {{end}}When you share a link, our server opens that page to read the event's details, without saying who you are.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Deleting your data</h2>
+  <h2 class="mt-10 text-2xl">Deleting your data</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">You can cancel bookings, delete your events and remove links you shared yourself. Cancelled bookings stay in your list.</p>
-  <p class="mt-3 leading-relaxed text-ink-soft">You can delete your whole account from <a href="/account" class="font-semibold text-brand-600 hover:text-brand-700">your account page</a>. That deletes your details, bookings, events, shared links and reports from the site straight away. Server logs are separate and don't hold your name or email address.</p>
-  {{with .Contact}}<p class="mt-3 leading-relaxed text-ink-soft">Questions? Write to <a href="mailto:{{.}}" class="font-semibold text-brand-600 hover:text-brand-700">{{.}}</a>.</p>{{end}}
+  <p class="mt-3 leading-relaxed text-ink-soft">You can delete your whole account from <a href="/account" class="link">your account page</a>. That deletes your details, bookings, events, shared links and reports from the site straight away. Server logs are separate and don't hold your name or email address.</p>
+  {{with .Contact}}<p class="mt-3 leading-relaxed text-ink-soft">Questions? Write to <a href="mailto:{{.}}" class="link">{{.}}</a>.</p>{{end}}
+</div>
 </main>
 
 {{template "footer" .}}

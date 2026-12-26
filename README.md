@@ -30,6 +30,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
   - Events that have started are locked.
 - **No overselling.** Seat counts are decremented with one conditional `UPDATE`, so simultaneous buyers can't take the same last seat. A test checks this with 20 concurrent buyers and 10 seats.
 - **Web app:** server-rendered pages for browsing, event details, booking, creating and editing events, My Events and My Tickets. They use htmx for partial updates, and work on phones.
+- **Timetable design:** the home page is a calendar. Each category has its own colours, and the whole page changes to them as you pick a day, filter or open an event. Animations are switched off for visitors who ask their device for less motion.
 - **Artist import:** a seed command loads an external artist and tour-date dataset as events, and is safe to rerun.
 - **Hardening:**
   - input validation with field-level JSON errors
@@ -44,7 +45,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
 | Language | Go 1.26 (`net/http` with method + path-pattern routing) |
 | Database | PostgreSQL 16, [`lib/pq`](https://github.com/lib/pq), [`golang-migrate`](https://github.com/golang-migrate/migrate) for schema migrations |
 | Auth | [`golang-jwt/jwt/v5`](https://github.com/golang-jwt/jwt) (HS256), `bcrypt` |
-| Frontend | `html/template`, [htmx](https://htmx.org) (vendored), Tailwind CSS v4 |
+| Frontend | `html/template`, [htmx](https://htmx.org) (vendored), Tailwind CSS v4, [Archivo](https://github.com/Omnibus-Type/Archivo) (self-hosted) |
 | Tooling | Docker Compose, [Air](https://github.com/air-verse/air) live reload, GitHub Actions CI |
 
 ## Getting started
@@ -80,7 +81,7 @@ The seeder expects an index document that links to `artists`, `locations`, `date
 
 ### Rebuilding the CSS
 
-`web/static/css/output.css` is committed, so you only need this step after changing classes in templates:
+`web/static/css/output.css` is committed, so you only need this step after changing `web/static/input.css` or the classes in templates. The colours, fonts and components are all in `input.css`:
 
 ```bash
 npm install
@@ -330,7 +331,7 @@ Results are ordered by start time.
   "id": "…", "eventId": "…", "userId": "…",
   "quantity": 2, "totalCents": 3000, "status": "confirmed",
   "createdAt": "2027-01-02T10:00:00Z",
-  "eventName": "Lagos Jazz Night", "eventDate": "2027-03-14T19:00:00Z", "location": "Eko Hotel, Lagos"
+  "eventName": "Lagos Jazz Night", "eventDate": "2027-03-14T19:00:00Z", "location": "Eko Hotel, Lagos", "category": "Music"
 }
 ```
 
@@ -355,17 +356,16 @@ curl -s -b jar $API/me/tickets
 
 | Route | Page |
 |---|---|
-| `GET /` | Landing page: search, the next event on sale, upcoming events, how it works |
+| `GET /` | Landing page: search, a calendar strip of the next five weeks, and the events on it in date order |
 | `GET /events` | Browse upcoming events: search, category filter, "Load more" paging. Requests that don't accept `text/html` get the JSON listing instead |
 | `GET /dashboard` 🔒 | Same browse page for logged-in users |
-| `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. `?next=` returns you to the page you came from |
+| `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. Signing up asks for the password twice and logs you in. `?next=` returns you to the page you came from |
 | `GET`/`POST /forgot-password` | Ask for a password reset link by email. The answer never says whether the address has an account |
 | `GET`/`POST /reset-password` | Choose a new password with a link from the email |
 | `GET /account` 🔒 | Your details, and deleting your account |
 | `POST /account/delete` 🔒 | Delete your account after checking your password, then go to the landing page |
 | `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |
 | `GET /event/{id}` | Event details with a booking panel (guest, buyer, organizer, sold-out and started states) |
-| `GET /event/{id}/total` | htmx fragment: order total for the chosen quantity |
 | `POST /event/{id}/book` 🔒 | Book from the panel, then go to My Tickets |
 | `GET`/`POST /event/new` 🔒 | Create an event, with field errors shown inline |
 | `GET`/`POST /event/{id}/edit` 🔒 | Edit your event (404 for anyone else) |

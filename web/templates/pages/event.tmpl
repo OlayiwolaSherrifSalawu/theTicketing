@@ -1,75 +1,57 @@
 {{define "title"}}{{.Event.EventName}}{{end}}
+{{define "page"}}event{{end}}
 
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="mx-auto w-full max-w-6xl px-4 py-8">
-  <a href="/events" class="text-sm font-medium text-ink-soft hover:text-ink">← All events</a>
+<main>
+  <header class="band">
+    <div class="w">
+      <a href="/events?category={{.Event.Category}}" class="back">All {{.Event.Category}} events</a>
+      <div class="ev-head">
+        <p class="d" aria-hidden="true"><b><time datetime="{{isoTime .Event.StartTime}}" data-local="day">{{.Event.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .Event.StartTime}}" data-local="month">{{.Event.StartTime.UTC.Format "January"}}</time></p>
+        <h1>{{.Event.EventName}}</h1>
+      </div>
+      {{if .Event.IsPrivate}}<p class="sub">Private event. Only people with the invite link can see it.</p>{{end}}
+    </div>
+  </header>
 
-  <div class="mt-4">{{template "flash" .}}</div>
+  <div class="w ev">
+    {{if .Card.ImageURL}}<div class="ev-pic"><img src="{{.Card.ImageURL}}" alt="" style="view-transition-name: event-photo" /></div>{{else}}<div class="h-6"></div>{{end}}
 
-  {{if .Card.ImageURL}}
-  <img src="{{.Card.ImageURL}}" alt="" class="mb-8 h-56 w-full rounded-2xl object-cover sm:h-80" />
-  {{end}}
-
-  <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
-    <header class="lg:col-span-2">
-      <p class="text-xs font-semibold uppercase tracking-wide text-brand-500">{{.Event.Category}}{{if .Event.IsPrivate}} · Private event{{end}}</p>
-      <h1 class="mt-2 text-3xl font-bold text-ink sm:text-4xl">{{.Event.EventName}}</h1>
-
-      <dl class="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-white p-5 sm:grid-cols-3">
+    <div>
+      {{template "flash" .}}
+      <dl class="facts">
         <div>
-          <dt class="text-xs font-medium text-ink-faint">Date</dt>
-          <dd class="mt-1 text-sm font-semibold text-ink"><time datetime="{{isoTime .Event.StartTime}}" data-local="date">{{dateLabel .Event.StartTime}}</time></dd>
+          <dt>When</dt>
+          <dd><time datetime="{{isoTime .Event.StartTime}}" data-local="date">{{dateLabel .Event.StartTime}}</time><span><time datetime="{{isoTime .Event.StartTime}}" data-local="time">{{timeLabel .Event.StartTime}}</time></span></dd>
         </div>
         <div>
-          <dt class="text-xs font-medium text-ink-faint">Starts</dt>
-          <dd class="mt-1 text-sm font-semibold text-ink"><time datetime="{{isoTime .Event.StartTime}}" data-local="time">{{timeLabel .Event.StartTime}}</time></dd>
-        </div>
-        <div>
-          <dt class="text-xs font-medium text-ink-faint">Location</dt>
-          <dd class="mt-1 text-sm font-semibold text-ink">{{.Event.Location}}</dd>
+          <dt>Where</dt>
+          <dd>{{.Event.Location}}{{if .Event.StreamURL}}<span><a href="{{.Event.StreamURL}}" target="_blank" rel="noopener noreferrer" class="link">Or watch the livestream ↗</a></span>{{end}}</dd>
         </div>
       </dl>
+    </div>
 
-      {{if .Event.StreamURL}}
-      <div class="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-white p-5">
-        <div>
-          <h2 class="font-bold text-ink">Can't be there in person?</h2>
-          <p class="mt-1 text-sm text-ink-soft">This event is streamed online.</p>
-        </div>
-        <a href="{{.Event.StreamURL}}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-brand-500 px-4 py-2.5 text-sm font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Open livestream ↗</a>
-      </div>
-      {{end}}
+    <!-- Before the description in the source, so phones reach "book" first; on
+         large screens it moves to the right column. -->
+    <aside class="book-side">{{template "booking_panel" .Booking}}</aside>
 
+    <div>
       {{if .InviteURL}}
-      <div class="mt-4 rounded-2xl border border-hairline bg-white p-5">
-        <h2 class="font-bold text-ink">Invite link</h2>
-        <p class="mt-1 text-sm text-ink-soft">Only people with this link can see the event and book tickets.</p>
+      <section class="mb-10">
+        <h2 class="text-2xl">Invite link</h2>
+        <p class="mt-2 text-ink-soft">Only people with this link can see the event and book tickets.</p>
         <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-          <label for="invite-url" class="sr-only">Invite link</label>
-          <input id="invite-url" type="text" readonly value="{{.InviteURL}}" onfocus="this.select()" class="min-w-0 flex-1 rounded-lg border border-hairline bg-brand-50 px-3.5 py-2.5 text-sm text-ink focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />
-          <button type="button" data-copy="#invite-url" class="rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Copy link</button>
+          <input id="invite-url" type="text" readonly value="{{.InviteURL}}" aria-label="Invite link" onfocus="this.select()" class="field min-w-0 flex-1" />
+          <button type="button" data-copy="#invite-url" class="btn">Copy link</button>
         </div>
-        <button hx-post="/event/{{.Event.Id}}/invite/reset" hx-confirm="Create a new link? The current one will stop working. People who already booked keep their tickets." class="mt-3 text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink">Replace this link</button>
-      </div>
+        <button hx-post="/event/{{.Event.Id}}/invite/reset" hx-confirm="Create a new link? The current one will stop working. People who already booked keep their tickets." class="link mt-4">Replace this link</button>
+      </section>
       {{end}}
-    </header>
-
-    <!-- Second in the source so phones reach "book" before the long
-         description; on large screens it moves to the right column. -->
-    <aside class="lg:sticky lg:top-6 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:self-start">
-      {{template "booking_panel" .Booking}}
-    </aside>
-
-    <section class="lg:col-span-2">
-      <h2 class="text-lg font-bold text-ink">About this event</h2>
-      {{if .Event.Description}}
-      <p class="mt-2 whitespace-pre-line leading-relaxed text-ink-soft">{{.Event.Description}}</p>
-      {{else}}
-      <p class="mt-2 text-ink-faint">The organizer hasn't added a description yet.</p>
-      {{end}}
-    </section>
+      <h2 class="text-2xl">About this event</h2>
+      <p class="mt-3 max-w-[62ch] whitespace-pre-line text-ink-soft">{{or .Event.Description "The organizer hasn't added a description yet."}}</p>
+    </div>
   </div>
 </main>
 
