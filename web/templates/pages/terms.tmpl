@@ -3,33 +3,37 @@
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="mx-auto w-full max-w-2xl px-4 py-10">
-  <h1 class="text-3xl font-bold text-ink">Terms of Service</h1>
-  <p class="mt-2 text-sm text-ink-soft">Last updated 24 December 2026</p>
+<main>
+  <header class="band"><div class="w narrow">
+    <h1>Terms of Service</h1>
+  </div></header>
+  <div class="w narrow page">
+  <p class="text-ink-soft">Last updated 24 December 2026</p>
   <p class="mt-6 text-lg leading-relaxed text-ink">theTicketing lets people publish events and reserve tickets for them. By creating an account you agree to these terms.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Your account</h2>
-  <p class="mt-3 leading-relaxed text-ink-soft">Use an email address that is yours, and keep your password to yourself. You are responsible for what is done with your account. You can delete it at any time from <a href="/account" class="font-semibold text-brand-600 hover:text-brand-700">your account page</a>.</p>
+  <h2 class="mt-10 text-2xl">Your account</h2>
+  <p class="mt-3 leading-relaxed text-ink-soft">Use an email address that is yours, and keep your password to yourself. You are responsible for what is done with your account. You can delete it at any time from <a href="/account" class="link">your account page</a>.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Booking tickets</h2>
+  <h2 class="mt-10 text-2xl">Booking tickets</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">A booking reserves your seats. theTicketing doesn't take payments, so a price on an event is what the organizer asks for, and paying it is between you and them.</p>
   <p class="mt-3 leading-relaxed text-ink-soft">You can book up to 10 tickets at a time, and cancel from My Tickets any time before the event starts. If an organizer deletes an event or their account, the bookings for it are deleted too.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Publishing events</h2>
+  <h2 class="mt-10 text-2xl">Publishing events</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">Only publish events that are real and that you may organize. Keep the date, place and price correct. You run the event and are responsible for it, including anything you promise the people who book.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Sharing links</h2>
+  <h2 class="mt-10 text-2xl">Sharing links</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">Links you add to Near you must lead to real events. Links that three members report are hidden until a moderator checks them, and a moderator can remove a link for good.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Events on other sites</h2>
+  <h2 class="mt-10 text-2xl">Events on other sites</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">Near you also lists events from Eventbrite, Luma and links that members share. We don't run or check those events. Details can be wrong or out of date, so check the original page before you make plans.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">What we can't promise</h2>
+  <h2 class="mt-10 text-2xl">What we can't promise</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">We don't check organizers or attend events, and we can't guarantee that an event will happen or that the site will always be available. Some events on this site may be samples that show how it works.</p>
 
-  <h2 class="mt-10 text-xl font-bold text-ink">Changes</h2>
+  <h2 class="mt-10 text-2xl">Changes</h2>
   <p class="mt-3 leading-relaxed text-ink-soft">If these terms change, the new version appears on this page with a new date.</p>
-  {{with .Contact}}<p class="mt-3 leading-relaxed text-ink-soft">Questions? Write to <a href="mailto:{{.}}" class="font-semibold text-brand-600 hover:text-brand-700">{{.}}</a>.</p>{{end}}
+  {{with .Contact}}<p class="mt-3 leading-relaxed text-ink-soft">Questions? Write to <a href="mailto:{{.}}" class="link">{{.}}</a>.</p>{{end}}
+</div>
 </main>
 
 {{template "footer" .}}

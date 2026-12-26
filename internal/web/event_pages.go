@@ -3,7 +3,6 @@ package web
 import (
 	"errors"
 	"fmt"
-	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -26,41 +25,48 @@ func isOwner(e *ticketing.Event, user *accounts.User) bool {
 // ---- Event page and booking ----
 
 type bookingPanel struct {
-	Event       *ticketing.Event
-	StatusLabel string
-	StatusClass string
-	LoggedIn    bool
-	IsOwner     bool
-	Started     bool
-	SoldOut     bool
-	Sold        int
-	MaxQty      int
-	Quantity    int
-	Total       string
-	LoginURL    string
-	Error       string
-	Invite      string // "?invite=..." for visitors using an invite link
+	Event    *ticketing.Event
+	Status   string
+	LoggedIn bool
+	IsOwner  bool
+	Started  bool
+	SoldOut  bool
+	Sold     int
+	MaxQty   int
+	Quantity int
+	Total    string
+	Totals   string // the total for 1, 2, 3... tickets, separated by "|"
+	Next     string // "?next=..." to come back here after logging in
+	Error    string
+	Invite   string // "?invite=..." for visitors using an invite link
 }
 
 func newBookingPanel(e *ticketing.Event, user *accounts.User, qty int, errMsg, invite string) bookingPanel {
-	card := buildEventCard(e)
 	maxQty := min(ticketing.MaxPerBooking, e.AvailableTickets)
 	qty = max(1, min(qty, maxQty))
+	totals := make([]string, 0, ticketing.MaxPerBooking)
+	for n := 1; n <= maxQty; n++ {
+		totals = append(totals, web.Price(e.TotalCents(n)))
+	}
+	status := fmt.Sprintf("%d left", e.AvailableTickets)
+	if e.SoldOut() {
+		status = "Sold out"
+	}
 	return bookingPanel{
-		Event:       e,
-		StatusLabel: card.StatusLabel,
-		StatusClass: card.StatusClass,
-		LoggedIn:    user != nil,
-		IsOwner:     isOwner(e, user),
-		Started:     e.Started(time.Now()),
-		SoldOut:     e.SoldOut(),
-		Sold:        e.Sold(),
-		MaxQty:      maxQty,
-		Quantity:    qty,
-		Total:       web.Price(e.TotalCents(qty)),
-		LoginURL:    "/login?next=" + url.QueryEscape("/event/"+e.Id+invite),
-		Error:       errMsg,
-		Invite:      invite,
+		Event:    e,
+		Status:   status,
+		LoggedIn: user != nil,
+		IsOwner:  isOwner(e, user),
+		Started:  e.Started(time.Now()),
+		SoldOut:  e.SoldOut(),
+		Sold:     e.Sold(),
+		MaxQty:   maxQty,
+		Quantity: qty,
+		Total:    web.Price(e.TotalCents(qty)),
+		Totals:   strings.Join(totals, "|"),
+		Next:     "?next=" + url.QueryEscape("/event/"+e.Id+invite),
+		Error:    errMsg,
+		Invite:   invite,
 	}
 }
 
@@ -71,6 +77,7 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	data := a.pageData(r, "")
 	data["Event"] = event
+	data["Theme"] = event.Category
 	data["Card"] = buildEventCard(event)
 	user := data["User"].(*accounts.User)
 	data["Booking"] = newBookingPanel(event, user, 1, "", inviteQuery(r, event))
@@ -78,19 +85,6 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 		data["InviteURL"] = a.inviteURL(r, event)
 	}
 	a.render(w, http.StatusOK, "event.tmpl", data)
-}
-
-// BookingTotalHandler returns the formatted total for ?quantity=, for the
-// quantity picker on the event page.
-func (a *Application) BookingTotalHandler(w http.ResponseWriter, r *http.Request) {
-	event, ok := a.pageEvent(w, r)
-	if !ok {
-		return
-	}
-	qty, _ := strconv.Atoi(r.URL.Query().Get("quantity"))
-	qty = max(1, min(qty, ticketing.MaxPerBooking))
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprint(w, template.HTMLEscapeString(web.Price(event.TotalCents(qty))))
 }
 
 func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
@@ -352,6 +346,7 @@ func (a *Application) EditEventPageHandler(w http.ResponseWriter, r *http.Reques
 	}
 	data := a.pageData(r, "events")
 	data["Form"] = editEventForm(event)
+	data["Theme"] = event.Category
 	a.render(w, http.StatusOK, "manage_event.tmpl", data)
 }
 

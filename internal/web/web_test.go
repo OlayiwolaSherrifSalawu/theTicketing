@@ -30,8 +30,13 @@ func (anyUser) ByID(_ context.Context, id string) (*accounts.User, error) {
 	return &accounts.User{ID: id, UserName: "ada", EmailAddress: "ada@example.com"}, nil
 }
 
-// newTestApp builds an Application whose only store is anyUser. Only use it
-// for paths that are rejected before any other query runs.
+// noEvents is a store without any.
+type noEvents struct{ ticketing.Events }
+
+func (noEvents) List(context.Context, ticketing.Filter) ([]*ticketing.Event, error) { return nil, nil }
+
+// newTestApp builds an Application that has members but no events. Only use
+// it for paths that are rejected before any other query runs.
 func newTestApp(t *testing.T) *Application {
 	t.Helper()
 	tokens, err := accountsapp.NewTokens(testSecret)
@@ -44,7 +49,7 @@ func newTestApp(t *testing.T) *Application {
 	}
 	return &Application{
 		Accounts:    &accountsapp.Service{Tokens: tokens, Users: anyUser{}},
-		Ticketing:   &ticketingapp.Service{},
+		Ticketing:   &ticketingapp.Service{Events: noEvents{}},
 		Discovery:   &discoveryapp.Service{},
 		Templates:   templates,
 		InfoLogger:  log.New(io.Discard, "", 0),
@@ -220,14 +225,14 @@ func TestLogout(t *testing.T) {
 
 func TestBuildEventCard(t *testing.T) {
 	card := buildEventCard(&ticketing.Event{Id: "e1", EventName: "Gig", AvailableTickets: 0, Category: "Arts", PriceCents: 2550})
-	if card.StatusLabel != "Sold Out" || card.Category != "Arts" || card.PriceLabel != "$25.50" {
+	if card.Status != "Sold out" || card.Category != "Arts" || card.PriceLabel != "$25.50" {
 		t.Errorf("card = %+v", card)
 	}
-	if card.ImageURL != "" {
-		t.Errorf("no image should stay empty (placeholder in template), got %q", card.ImageURL)
+	if card.ImageURL != web.Photo("Arts", "e1") {
+		t.Errorf("without a picture of its own it should use the category's, got %q", card.ImageURL)
 	}
 	card = buildEventCard(&ticketing.Event{Id: "e2", AvailableTickets: 3, ImageURL: "https://x/y.jpg"})
-	if card.StatusLabel != "3 left" || card.PriceLabel != "Free" || card.ImageURL != "https://x/y.jpg" {
+	if card.Status != "3 left" || card.PriceLabel != "Free" || card.ImageURL != "https://x/y.jpg" {
 		t.Errorf("card = %+v", card)
 	}
 }

@@ -79,7 +79,6 @@ func TestPrivateEvents(t *testing.T) {
 		{"stranger", stranger, "GET", page, html, "", 404},
 		{"stranger, API", stranger, "GET", apiPath, js, "", 404},
 		{"stranger, wrong token", stranger, "GET", page + "?invite=nope", html, "", 404},
-		{"stranger, total", stranger, "GET", page + "/total?quantity=1", html, "", 404},
 		{"stranger books", stranger, "POST", page + "/book", html, "quantity=1", 404},
 		{"stranger books by API", stranger, "POST", apiPath + "/tickets", js, `{"quantity":1}`, 404},
 		{"stranger resets link", stranger, "POST", page + "/invite/reset" + invite, html, "", 404},

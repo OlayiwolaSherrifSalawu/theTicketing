@@ -44,6 +44,7 @@ type ticketRow struct {
 	Ticket    *ticketing.Ticket
 	Cancelled bool
 	Started   bool
+	New       bool // just booked
 	Error     string
 }
 
@@ -64,8 +65,10 @@ func (a *Application) MyTicketsPageHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	rows := make([]ticketRow, 0, len(tickets))
-	for _, t := range tickets {
-		rows = append(rows, newTicketRow(t, ""))
+	for i, t := range tickets {
+		row := newTicketRow(t, "")
+		row.New = i == 0 && r.URL.Query().Get("msg") == "booked" // newest first
+		rows = append(rows, row)
 	}
 	data := a.pageData(r, "tickets")
 	data["Tickets"] = rows

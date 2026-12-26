@@ -3,12 +3,16 @@
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="mx-auto w-full max-w-2xl px-4 py-8">
-  <a href="/discover" class="text-sm font-medium text-ink-soft hover:text-ink">← Near you</a>
-  <h1 class="mt-4 text-3xl font-bold text-ink">Report a link</h1>
-  <div id="report-form-wrapper" class="mt-6 rounded-2xl border border-hairline bg-white p-6 sm:p-8">
+<main>
+  <header class="band"><div class="w narrow">
+    <a href="/discover" class="back">Near you</a>
+    <h1>Report a link</h1>
+  </div></header>
+  <div class="w narrow page">
+  <div id="report-form-wrapper">
     {{template "report_form" .Form}}
   </div>
+</div>
 </main>
 
 {{template "footer" .}}
@@ -23,11 +27,11 @@
     <legend class="text-sm font-medium text-ink">What's wrong with it?</legend>
     <div class="mt-3 space-y-1">
       {{range .Reasons}}
-      <label class="flex cursor-pointer items-center gap-3 py-2 text-sm text-ink"><input type="radio" name="reason" value="{{.}}" class="h-4 w-4 accent-brand-500" />{{.}}</label>
+      <label class="flex cursor-pointer items-center gap-3 py-2"><input type="radio" name="reason" value="{{.}}" class="h-4 w-4" />{{.}}</label>
       {{end}}
     </div>
     <div id="reason-error" role="alert">{{template "field_error" .Error}}</div>
   </fieldset>
-  <button type="submit" class="mt-6 w-full rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:w-auto">Send report</button>
+  <button type="submit" class="btn mt-6 w-full sm:w-auto">Send report</button>
 </form>
 {{end}}

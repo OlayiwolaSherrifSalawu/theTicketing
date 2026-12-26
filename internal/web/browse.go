@@ -4,43 +4,78 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 )
 
-// landingCards is how many events the landing page lists under the hero.
-const landingCards = 3
+const (
+	stripDays    = 35 // how many days the home page's calendar covers
+	agendaEvents = 40 // how many events it lists under it
+)
 
-// HomePageHandler renders the landing page: the soonest event still on
-// sale as the hero ticket, and the few after it.
+// calendarDay is one day in the home page's calendar strip. Event is the
+// first one that day, if any, and More is how many others there are.
+type calendarDay struct {
+	Date  time.Time
+	Mark  string // the month on the first day shown and on the 1st, else the weekday
+	Event *EventCard
+	More  int
+}
+
+// HomePageHandler renders the landing page: a calendar strip of the coming
+// weeks, and the events on it in date order.
 func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
-	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true})
+	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true, Limit: agendaEvents})
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-	next, rest := splitLanding(events)
+	cards := buildEventCards(events)
 	data := a.pageData(r, "")
-	data["Next"] = next
-	data["Events"] = buildEventCards(rest)
+	data["Events"] = cards
+	data["Days"] = calendar(cards, time.Now())
 	data["Categories"] = ticketing.Categories
+	if len(cards) > 0 {
+		data["Theme"] = cards[0].Category
+	}
 	a.render(w, http.StatusOK, "landing.tmpl", data)
 }
 
-// splitLanding picks the first event with seats left for the hero and up
-// to landingCards of the others. The hero is nil when none has seats.
-func splitLanding(events []*ticketing.Event) (*EventCard, []*ticketing.Event) {
-	var next *EventCard
-	rest := []*ticketing.Event{}
-	for _, e := range events {
-		if next == nil && !e.SoldOut() {
-			card := buildEventCard(e)
-			next = &card
-		} else if len(rest) < landingCards {
-			rest = append(rest, e)
+// calendar lays out the days from now on. Days are in UTC; the page's script
+// moves them to the visitor's timezone. When there are more events than the
+// page lists, it stops at the last one listed, so that no day looks empty
+// when it isn't.
+func calendar(cards []EventCard, now time.Time) []calendarDay {
+	first := now.UTC().Truncate(24 * time.Hour)
+	n := stripDays
+	if len(cards) == agendaEvents {
+		n = min(n, dayIndex(first, cards[len(cards)-1].StartTime)+1)
+	}
+	days := make([]calendarDay, n)
+	for i := range days {
+		d := first.AddDate(0, 0, i)
+		days[i] = calendarDay{Date: d, Mark: d.Format("Mon")[:1]}
+		if i == 0 || d.Day() == 1 {
+			days[i].Mark = d.Format("Jan")
 		}
 	}
-	return next, rest
+	for i := range cards {
+		at := dayIndex(first, cards[i].StartTime)
+		if at < 0 || at >= n {
+			continue
+		}
+		if days[at].Event == nil {
+			days[at].Event = &cards[i]
+		} else {
+			days[at].More++
+		}
+	}
+	return days
+}
+
+func dayIndex(first, t time.Time) int {
+	return int(t.UTC().Truncate(24*time.Hour).Sub(first) / (24 * time.Hour))
 }
 
 // EventsHandler serves /events: the browse page for browsers, and the JSON
@@ -68,6 +103,7 @@ func (a *Application) BrowsePageHandler(w http.ResponseWriter, r *http.Request) 
 	data["Query"] = r.URL.Query().Get("eventName")
 	data["Location"] = r.URL.Query().Get("location")
 	data["Category"] = data["Filter"].(ticketing.Filter).Category
+	data["Theme"] = data["Category"]
 	data["Categories"] = ticketing.Categories
 	a.render(w, http.StatusOK, "browse.tmpl", data)
 }

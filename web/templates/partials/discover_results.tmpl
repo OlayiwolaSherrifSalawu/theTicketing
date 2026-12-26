@@ -1,78 +1,64 @@
 {{define "discover_results"}}
 {{if not .Known}}
-<div class="mt-8 rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
-  <p class="font-semibold text-ink">We don't cover {{.Search.Place}} yet.</p>
-  <p class="mt-1 text-sm text-ink-soft">Try the nearest big town. The Where box suggests places as you type.</p>
+<div class="empty mt-8">
+  <h2>We don't cover {{.Search.Place}} yet</h2>
+  <p>Try the nearest big town. The Where box suggests places as you type.</p>
 </div>
 {{else}}
 {{if .Own}}
-<section class="mt-10">
-  <h2 class="mb-4 text-xl font-bold text-ink">On theTicketing</h2>
-  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{{range .Own}}{{template "event_card" .}}{{end}}</div>
+<section class="mt-12">
+  <h2 class="mb-6 text-3xl">On theTicketing</h2>
+  <div class="grid-cards">{{range .Own}}{{template "event_card" .}}{{end}}</div>
 </section>
 {{end}}
 
-<section class="mt-10">
-  <h2 class="mb-4 text-xl font-bold text-ink">Around {{.Search.Place}}</h2>
+<section class="mt-12">
+  <h2 class="mb-6 text-3xl">Around {{.Search.Place}}</h2>
   {{if .Found}}
-  <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{{range .Found}}{{template "found_card" .}}{{end}}</div>
+  <div class="grid-cards">{{range .Found}}{{template "found_card" .}}{{end}}</div>
   {{if .Status.Loading}}<p hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="mt-6 text-sm text-ink-soft">Looking for more events around {{.Search.Place}}…</p>{{end}}
   {{else if .Status.Loading}}
-  <div hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
-    <p class="font-semibold text-ink">Looking for events around {{.Search.Place}}…</p>
-    <p class="mt-1 text-sm text-ink-soft">The first search in a city takes about half a minute. Results will appear here.</p>
+  <div hx-get="{{.PollURL}}" hx-trigger="load delay:3s" hx-target="#discover-results" class="empty mt-8">
+    <h2>Looking for events around {{.Search.Place}}…</h2>
+    <p>The first search in a city takes about half a minute. Results will appear here.</p>
   </div>
   {{else if .Status.Failed}}
-  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
-    <p class="font-semibold text-ink">We couldn't reach the event sites.</p>
-    <p class="mt-1 text-sm text-ink-soft">Try again in about 15 minutes.</p>
+  <div class="empty mt-8">
+    <h2>We couldn't reach the event sites</h2>
+    <p>Try again in about 15 minutes.</p>
   </div>
   {{else}}
-  <div class="rounded-2xl border border-dashed border-hairline bg-white px-6 py-12 text-center">
-    <p class="font-semibold text-ink">Nothing matches that search.</p>
-    <p class="mt-1 text-sm text-ink-soft">Try a wider distance, another date or all categories.</p>
+  <div class="empty mt-8">
+    <h2>Nothing matches that search</h2>
+    <p>Try a wider distance, another date or all categories.</p>
   </div>
   {{end}}
 </section>
 
 <p class="mt-8 text-sm text-ink-soft">Not here? Look on
-  <a href="{{.XURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">X ↗</a> or
-  <a href="{{.InstagramURL}}" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-600 hover:text-brand-700">Instagram ↗</a>.
-  Found one? <a href="/discover/add" class="font-semibold text-brand-600 hover:text-brand-700">Add its link</a> so others can see it.
+  <a href="{{.XURL}}" target="_blank" rel="noopener noreferrer" class="link">X ↗</a> or
+  <a href="{{.InstagramURL}}" target="_blank" rel="noopener noreferrer" class="link">Instagram ↗</a>.
+  Found one? <a href="/discover/add" class="link">Add its link</a> so others can see it.
 </p>
 {{end}}
 {{end}}
 
 {{define "found_card"}}
-<div class="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-white transition hover:border-brand-500">
-<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="group flex flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500">
-  {{if .ImageURL}}
-  <img src="{{.ImageURL}}" alt="" class="h-44 w-full bg-brand-100 object-cover" loading="lazy" referrerpolicy="no-referrer" />
-  {{else}}
-  {{template "poster" .Poster}}
-  {{end}}
-  <div class="flex flex-1 flex-col p-5">
-    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
-      <span class="uppercase tracking-wide text-brand-600">{{.Category}}</span>
-      <span class="text-ink-soft">{{.Distance}}</span>
-    </div>
-    <h3 class="mt-2 text-lg font-bold break-words text-ink group-hover:text-brand-600">{{.Title}}</h3>
-    <p class="mt-1 text-sm text-ink-soft">
-      {{if .HasTime}}<time datetime="{{isoTime .StartsAt}}" data-local="date">{{dateLabel .StartsAt}}</time>, <time datetime="{{isoTime .StartsAt}}" data-local="time">{{timeLabel .StartsAt}}</time>
-      {{else}}{{.DayLabel}}{{end}}
-    </p>
-    <p class="mt-0.5 mb-4 text-sm text-ink-soft">{{or .Venue .Address}}</p>
-    <div class="mt-auto flex items-center justify-between gap-3 border-t border-hairline pt-4">
-      <span class="min-w-0 text-sm break-words text-ink-soft">On {{.Source}} ↗</span>
-      <span class="shrink-0 text-base font-bold text-ink">{{.PriceLabel}}</span>
-    </div>
+<div data-theme="{{theme .Category}}">
+<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="card">
+  <div class="pic">
+    {{if .ImageURL}}<img src="{{.ImageURL}}" alt="" loading="lazy" referrerpolicy="no-referrer" />
+    <span class="cal" aria-hidden="true"><b>{{template "poster_part" (part .Poster "day" "2")}}</b>{{template "poster_part" (part .Poster "month-short" "Jan")}}</span>
+    {{else}}{{template "poster" .Poster}}{{end}}
   </div>
+  <h3>{{.Title}}</h3>
+  <p class="mt-1 text-ink-soft">
+    {{if .HasTime}}<time datetime="{{isoTime .StartsAt}}" data-local="date">{{dateLabel .StartsAt}}</time>, <time datetime="{{isoTime .StartsAt}}" data-local="time">{{timeLabel .StartsAt}}</time>
+    {{else}}{{.DayLabel}}{{end}}
+  </p>
+  <p class="m"><span class="min-w-0 break-words text-ink-soft">{{or .Venue .Address}}</span><b class="shrink-0">{{.PriceLabel}}</b></p>
+  <p class="mt-1 text-sm text-ink-soft">{{.Distance}}. On {{.Source}} ↗</p>
 </a>
-{{if .Shared}}
-<p class="flex items-center justify-between gap-3 border-t border-hairline px-5 py-2 text-xs text-ink-soft">
-  Shared by a member
-  <a href="/discover/report?url={{.URL}}" aria-label="Report {{.Title}}" class="py-1 font-semibold underline hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-500">Report</a>
-</p>
-{{end}}
+{{if .Shared}}<p class="mt-1 text-sm text-ink-soft">Shared by a member. <a href="/discover/report?url={{.URL}}" aria-label="Report {{.Title}}" class="link">Report</a></p>{{end}}
 </div>
 {{end}}

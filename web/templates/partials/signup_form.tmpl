@@ -1,62 +1,35 @@
 {{define "signup_form"}}
-{{if .Error}}
-<div class="mb-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700">
-  {{.Error}}
-</div>
-{{end}}
-
-<form
-  hx-post="/signup"
-  hx-ext="json-enc"
-  hx-target="#signup-form-wrapper"
-  hx-swap="innerHTML"
-  class="space-y-5"
->
+{{if .Error}}<div role="alert" class="notice bad mb-5">{{.Error}}</div>{{end}}
+{{$errors := .Errors}}
+<form hx-post="/signup" hx-ext="json-enc" hx-target="#signup-form-wrapper" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]" class="space-y-4" novalidate data-signup>
+  {{if .Next}}<input type="hidden" name="next" value="{{.Next}}" />{{end}}
   <div>
-    <label for="emailAddress" class="mb-1.5 block text-sm font-medium text-ink">Email Address</label>
-    <input
-      id="emailAddress" name="emailAddress" type="email" required
-      value="{{.Email}}"
-      placeholder="jane@example.com"
-      class="w-full rounded-lg border border-hairline px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-    />
+    <label for="emailAddress" class="label">Email address</label>
+    <input id="emailAddress" name="emailAddress" type="email" required autocomplete="email" value="{{.Email}}" class="field" aria-describedby="emailAddress-hint"{{with $errors}}{{if .emailAddress}} aria-invalid="true"{{end}}{{end}} />
+    <p id="emailAddress-hint" class="hint bad" aria-live="polite">{{with $errors}}{{.emailAddress}}{{end}}</p>
   </div>
-
   <div>
-    <label for="userName" class="mb-1.5 block text-sm font-medium text-ink">Username</label>
-    <input
-      id="userName" name="userName" type="text" required
-      value="{{.Username}}"
-      placeholder="janedoe"
-      class="w-full rounded-lg border border-hairline px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-    />
+    <label for="userName" class="label">Username</label>
+    <input id="userName" name="userName" type="text" required minlength="3" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" value="{{.Username}}" class="field" aria-describedby="userName-hint"{{with $errors}}{{if .userName}} aria-invalid="true"{{end}}{{end}} />
+    <p id="userName-hint" class="hint bad" aria-live="polite">{{with $errors}}{{.userName}}{{end}}</p>
   </div>
-
   <div>
-    <label for="password" class="mb-1.5 block text-sm font-medium text-ink">Password</label>
-    <input
-      id="password" name="password" type="password" required minlength="8"
-      placeholder="••••••••"
-      class="w-full rounded-lg border {{if .PasswordError}}border-brand-500{{else}}border-hairline{{end}} px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-    />
-    <p class="mt-1.5 text-xs {{if .PasswordError}}text-brand-600{{else}}text-ink-faint{{end}}">
-      {{if .PasswordError}}{{.PasswordError}}{{else}}Must be at least 8 characters long.{{end}}
-    </p>
+    <label for="password" class="label">Password</label>
+    <div class="pw">
+      <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" class="field" aria-describedby="password-hint"{{with $errors}}{{if .password}} aria-invalid="true"{{end}}{{end}} />
+      {{template "show_button" "password"}}
+    </div>
+    <p id="password-hint" class="hint{{with $errors}}{{if .password}} bad{{end}}{{end}}" aria-live="polite">{{with $errors}}{{if .password}}{{.password}}{{else}}Use at least 8 characters{{end}}{{else}}Use at least 8 characters{{end}}</p>
   </div>
-
-  <label class="flex items-start gap-2 text-sm text-ink-soft">
-    <input type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-hairline text-brand-500 focus:ring-brand-500" />
-    <span>I agree to the <a href="/terms" target="_blank" class="text-brand-500 hover:underline">Terms of Service</a> and <a href="/privacy" target="_blank" class="text-brand-500 hover:underline">Privacy Policy</a>.</span>
-  </label>
-
-  <button
-    type="submit"
-    class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600"
-  >
-    Create Account
-    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M4 10h12M12 6l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </button>
+  <div>
+    <label for="confirmPassword" class="label">Confirm password</label>
+    <div class="pw">
+      <input id="confirmPassword" name="confirmPassword" type="password" required autocomplete="new-password" class="field" aria-describedby="confirmPassword-hint"{{with $errors}}{{if .confirmPassword}} aria-invalid="true"{{end}}{{end}} />
+      {{template "show_button" "confirmPassword"}}
+    </div>
+    <p id="confirmPassword-hint" class="hint bad" aria-live="polite">{{with $errors}}{{.confirmPassword}}{{end}}</p>
+  </div>
+  <button type="submit" class="btn mt-2 w-full">Create account</button>
+  <p class="text-sm text-ink-soft">By creating an account you agree to the <a href="/terms" target="_blank" class="link">Terms of Service</a> and <a href="/privacy" target="_blank" class="link">Privacy Policy</a>.</p>
 </form>
 {{end}}

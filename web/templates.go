@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"hash/fnv"
 	"html/template"
 	"io/fs"
 	"net/http"
 	"path"
+	"strings"
 	"time"
 )
 
@@ -23,13 +25,7 @@ var funcs = template.FuncMap{
 	"dateLabel": func(t time.Time) string { return t.UTC().Format("Mon, Jan 2, 2006") },
 	"timeLabel": func(t time.Time) string { return t.UTC().Format("3:04 PM") + " UTC" },
 	"part":      func(p Poster, kind, layout string) posterPart { return posterPart{p, kind, p.At.Format(layout)} },
-	"upTo": func(n int) []int {
-		s := make([]int, n)
-		for i := range s {
-			s[i] = i + 1
-		}
-		return s
-	},
+	"theme":     strings.ToLower,
 }
 
 // Poster is the date shown in place of a missing picture. Local ones are
@@ -43,6 +39,25 @@ type Poster struct {
 type posterPart struct {
 	Poster
 	Kind, Text string
+}
+
+// categoryPhotos counts the pictures in static/img/categories for each
+// category that has any.
+var categoryPhotos = map[string]int{
+	"Music": 2, "Gospel": 2, "Shows": 2, "Movies": 1, "Food": 2, "Tech": 2, "Business": 1, "Arts": 1, "Sports": 1,
+}
+
+// Photo is the picture for an event whose organizer didn't add one: one of
+// its category's, always the same one for the same id. It is empty for a
+// category without pictures.
+func Photo(category, id string) string {
+	n := categoryPhotos[category]
+	if n == 0 {
+		return ""
+	}
+	h := fnv.New32a()
+	h.Write([]byte(id))
+	return fmt.Sprintf("/static/img/categories/%s-%d.jpg", strings.ToLower(category), h.Sum32()%uint32(n)+1)
 }
 
 // Price formats an amount in cents for display; zero is "Free".

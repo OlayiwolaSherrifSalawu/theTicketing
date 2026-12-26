@@ -1,6 +1,9 @@
 package web
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // Routes is the whole site, middleware included.
 func (a *Application) Routes() http.Handler {
@@ -68,7 +71,6 @@ func (a *Application) Routes() http.Handler {
 	mux.Handle("GET /event/new", auth(a.NewEventPageHandler))
 	mux.Handle("POST /event/new", auth(a.CreateEventFormHandler))
 	mux.HandleFunc("GET /event/{id}", a.EventPageHandler)
-	mux.HandleFunc("GET /event/{id}/total", a.BookingTotalHandler)
 	mux.Handle("POST /event/{id}/book", auth(a.BookPageHandler))
 	mux.Handle("GET /event/{id}/edit", auth(a.EditEventPageHandler))
 	mux.Handle("POST /event/{id}/edit", auth(a.UpdateEventFormHandler))
@@ -78,10 +80,9 @@ func (a *Application) Routes() http.Handler {
 	mux.Handle("GET /my/tickets", auth(a.MyTicketsPageHandler))
 	mux.Handle("POST /tickets/{id}/cancel", auth(a.CancelTicketFormHandler))
 
-	// Static assets: web/static/css/output.css (Tailwind build) and
-	// web/static/js/*.js (vendored htmx + json-enc extension — no CDN
-	// dependency, works offline).
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
+	// Static assets: the Tailwind build, our script, vendored htmx, the font
+	// and photos. No CDN dependency, works offline.
+	mux.Handle("GET /static/", staticFiles(http.StripPrefix("/static/", http.FileServer(http.Dir("web/static")))))
 
 	// Health check for the hosting platform.
 	mux.HandleFunc("GET /healthz", a.HealthHandler)
@@ -90,4 +91,18 @@ func (a *Application) Routes() http.Handler {
 	mux.HandleFunc("/", a.NotFoundHandler)
 
 	return a.RecoverPanic(a.XssProtection(a.LogMessage(mux)))
+}
+
+// staticFiles has browsers check for a new stylesheet or script on every
+// visit, so a deploy never mixes new pages with old styles. Fonts and photos
+// don't change under the same name, so those are kept for a month.
+func staticFiles(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cache := "no-cache"
+		if strings.HasPrefix(r.URL.Path, "/static/fonts/") || strings.HasPrefix(r.URL.Path, "/static/img/") {
+			cache = "public, max-age=2592000"
+		}
+		w.Header().Set("Cache-Control", cache)
+		next.ServeHTTP(w, r)
+	})
 }

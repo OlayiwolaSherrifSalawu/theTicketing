@@ -1,15 +1,18 @@
 package web
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
 
 func TestParsePriceCents(t *testing.T) {
@@ -107,7 +110,7 @@ func TestTemplatesRender(t *testing.T) {
 		return with(m, "Events", buildEventCards([]*ticketing.Event{event}), "Page", 1, "NextURL", "/events-partial?page=2",
 			"Filtered", false, "Query", "", "Location", "", "Category", "Music", "Categories", ticketing.Categories)
 	}
-	card := buildEventCard(event)
+	cards := buildEventCards([]*ticketing.Event{event})
 	form := newEventForm()
 	form.Errors["date"] = "Start time must be in the future."
 
@@ -116,26 +119,23 @@ func TestTemplatesRender(t *testing.T) {
 		data map[string]any
 		want []string
 	}{
-		{"landing.tmpl", with(base(nil), "Next", &card, "Events", buildEventCards([]*ticketing.Event{event}), "Categories", ticketing.Categories), []string{"Next up", `href="/event/e1"`, "Coming up", `href="/events?category=Music"`, `action="/events"`}},
-		{"landing.tmpl", with(base(nil), "Next", (*EventCard)(nil), "Events", []EventCard{}, "Categories", ticketing.Categories), []string{"Hosting an event", `href="/event/new"`}},
-		{"browse.tmpl", grid(base(nil)), []string{"Log In", "Load more events", `href="/event/e1"`, `value="Music" class="peer sr-only" checked`}},
-		{"browse.tmpl", grid(base(user)), []string{"My Tickets", "Log out", "ada"}},
-		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
-		{"event.tmpl", with(base(&accounts.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &accounts.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get Tickets", `<option value="3" selected>`, "$75.00", "Only 2 left.",
-			// The picker must not inherit the form's outerHTML swap, or the
-			// first change replaces #booking-total and later ones do nothing.
-			`hx-target="#booking-total" hx-trigger="change" hx-swap="innerHTML"`}},
+		{"landing.tmpl", with(base(nil), "Theme", "Music", "Events", cards, "Days", calendar(cards, time.Now()), "Categories", ticketing.Categories), []string{`<html lang="en" data-theme="music">`, `href="#e-e1"`, `href="/event/e1"`, "Get tickets, $25.00", "12 left", `href="/events?category=Music"`, `action="/events"`}},
+		{"landing.tmpl", with(base(nil), "Events", []EventCard{}, "Days", calendar(nil, time.Now()), "Categories", ticketing.Categories), []string{"No events yet", "Hosting an event", `href="/event/new"`}},
+		{"browse.tmpl", grid(base(nil)), []string{"Log in", "Load more events", `href="/event/e1"`, `value="Music" class="sr-only" checked`}},
+		{"browse.tmpl", grid(base(user)), []string{"My tickets", "Log out", "ada"}},
+		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "/signup?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
+		{"event.tmpl", with(base(&accounts.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &accounts.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get tickets", `max="10" value="3"`, `data-totals="$25.00|$50.00|$75.00|`, `aria-live="polite">$75.00<`, "Only 2 left."}},
 		{"event.tmpl", with(base(user), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, user, 1, "", "")), []string{"You're the organizer", "38 of 50 tickets sold", "/event/e1/edit"}},
 		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &accounts.User{ID: "u2"}, 1, "", "")), []string{"already started"}},
 		{"manage_event.tmpl", with(base(user), "Form", form), []string{"Create an event", "Start time must be in the future.", `aria-invalid="true"`}},
 		{"manage_event.tmpl", with(base(user), "Form", editEventForm(event)), []string{"Save changes", "Delete event", "38 already sold", `data-utc=`}},
-		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{{Event: event, Card: buildEventCard(event), Sold: 38}}), []string{"38</span> of 50 sold"}},
+		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{{Event: event, Card: buildEventCard(event), Sold: 38}}), []string{"38 of 50 sold"}},
 		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{}), []string{"haven't created any events"}},
 		{"my_tickets.tmpl", with(base(user), "Tickets", []ticketRow{newTicketRow(ticket, ""), newTicketRow(&cancelled, "")}), []string{"Cancel booking", "Confirmed", "Cancelled", "2 tickets"}},
 		{"my_tickets.tmpl", with(base(user), "Tickets", []ticketRow{}), []string{"haven't booked any tickets"}},
 		{"not_found.tmpl", base(nil), []string{"couldn't find that page"}},
 		{"login.tmpl", map[string]any{"Next": "/event/e1"}, []string{`name="next" value="/event/e1"`}},
-		{"signup.tmpl", map[string]any{}, []string{"Create Account"}},
+		{"signup.tmpl", map[string]any{"Next": "/event/e1", "Soon": cards}, []string{"Create account", `name="confirmPassword"`, `data-show="password"`, `name="next" value="/event/e1"`, "Jazz &lt;Night&gt;"}},
 	}
 	for _, p := range pages {
 		rec := httptest.NewRecorder()
@@ -199,18 +199,54 @@ func TestUnauthorizedPageRequests(t *testing.T) {
 	}
 }
 
-func TestSplitLanding(t *testing.T) {
-	ev := func(name string, seats int) *ticketing.Event {
-		return &ticketing.Event{Id: name, EventName: name, AvailableTickets: seats, TotalCapacity: 10}
+func TestCalendar(t *testing.T) {
+	now := time.Date(2026, 12, 26, 15, 0, 0, 0, time.UTC)
+	at := func(name string, start time.Time) EventCard { return EventCard{ID: name, StartTime: start} }
+	days := calendar([]EventCard{
+		at("tonight", now.Add(time.Hour)),
+		at("new year", time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)),
+		at("later that day", time.Date(2027, 1, 1, 23, 59, 0, 0, time.UTC)),
+		at("too far", now.AddDate(0, 3, 0)),
+	}, now)
+	if len(days) != stripDays || days[0].Event == nil || days[0].Event.ID != "tonight" || days[0].Mark != "Dec" || days[1].Mark != "S" {
+		t.Errorf("first days = %+v", days[:2])
 	}
-	next, rest := splitLanding([]*ticketing.Event{ev("soldout", 0), ev("a", 5), ev("b", 5), ev("c", 5), ev("d", 5)})
-	if next == nil || next.Name != "a" {
-		t.Fatalf("hero = %+v, want the first event with seats", next)
+	if d := days[6]; d.Mark != "Jan" || d.Event == nil || d.Event.ID != "new year" || d.More != 1 {
+		t.Errorf("1 January = %+v", d)
 	}
-	if len(rest) != landingCards || rest[0].Id != "soldout" || rest[1].Id != "b" {
-		t.Errorf("rest = %v", rest)
+	if days[1].Event != nil || days[stripDays-1].Event != nil {
+		t.Error("a day without events has one")
 	}
-	if next, rest := splitLanding(nil); next != nil || len(rest) != 0 {
-		t.Errorf("no events: %v, %v", next, rest)
+
+	// With more events than the page lists, the strip stops where the list does.
+	full := make([]EventCard, agendaEvents)
+	for i := range full {
+		full[i] = at("e", now.AddDate(0, 0, i/10))
+	}
+	if days := calendar(full, now); len(days) != 4 {
+		t.Errorf("full list: %d days, want 4", len(days))
+	}
+}
+
+// Every category has colours, and every photo a page can ask for exists.
+func TestCategoryLooks(t *testing.T) {
+	css, err := os.ReadFile("../../web/static/input.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range ticketing.Categories {
+		if !strings.Contains(string(css), `[data-theme="`+strings.ToLower(c)+`"]`) {
+			t.Errorf("%s has no colours in input.css", c)
+		}
+		for i := range 20 {
+			if photo := web.Photo(c, fmt.Sprint(i)); photo == "" {
+				t.Errorf("%s has no photo", c)
+			} else if _, err := os.Stat("../../web" + photo); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	if web.Photo("Other", "1") != "" {
+		t.Error("an unknown category has a photo")
 	}
 }

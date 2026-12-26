@@ -16,7 +16,7 @@ const (
 )
 
 // Ticket is one booking: a user holding Quantity seats for an event.
-// EventName, StartTime and Location are the event's, so a list of tickets
+// EventName, StartTime, Location and Category are the event's, so a list of tickets
 // needs no second lookup.
 type Ticket struct {
 	Id         string
@@ -29,6 +29,7 @@ type Ticket struct {
 	EventName  string
 	StartTime  time.Time
 	Location   string
+	Category   string
 }
 
 func (t *Ticket) IsCancelled() bool          { return t.Status == Cancelled }

@@ -2,9 +2,11 @@ package web
 
 import (
 	"cmp"
+	"errors"
 	"net/http"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
+	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 )
 
 // The sign-up and login pages, and the terms people agree to. Their forms post JSON, like API clients do.
@@ -17,7 +19,19 @@ func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, http.StatusOK, "login.tmpl", map[string]any{
 		"Next": next, "CanReset": a.Accounts.CanReset(), "Flash": flashMessages[r.URL.Query().Get("msg")],
+		"Soon": a.soon(r),
 	})
+}
+
+// soon is the next few events, listed beside the sign-up and login forms. It
+// is decoration, so the forms still work when it can't be loaded.
+func (a *Application) soon(r *http.Request) []EventCard {
+	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true, Limit: 4})
+	if err != nil {
+		a.logError(err)
+		return nil
+	}
+	return buildEventCards(events)
 }
 
 // LoginFormHandler logs in and sends the browser on to next. A wrong password
@@ -51,21 +65,31 @@ func (a *Application) LoginFormHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Application) SignupPageHandler(w http.ResponseWriter, r *http.Request) {
+	next := safeNext(r.URL.Query().Get("next"))
 	if a.currentUser(r) != nil {
-		http.Redirect(w, r, "/events", http.StatusSeeOther)
+		http.Redirect(w, r, cmp.Or(next, "/events"), http.StatusSeeOther)
 		return
 	}
-	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{})
+	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{"Next": next, "Soon": a.soon(r)})
 }
 
-// SignupFormHandler creates an account and sends the browser to log in. A
-// form with a mistake comes back as the member left it, without the password.
+// SignupFormHandler creates an account, logs it in and sends the browser on
+// to next. A form with a mistake comes back as the member left it, without
+// the passwords.
 func (a *Application) SignupFormHandler(w http.ResponseWriter, r *http.Request) {
-	var input dto
+	var input struct {
+		dto
+		ConfirmPassword string `json:"confirmPassword"`
+		Next            string `json:"next"`
+	}
 	status, fault := http.StatusBadRequest, fieldError("", "Request body must be valid JSON.")
 	err := decodeJSON(w, r, &input, authBodyLimit)
-	if err == nil {
-		if _, err = a.Accounts.SignUp(r.Context(), accounts.SignUp(input)); err != nil {
+	next := safeNext(input.Next)
+	if err == nil && input.Password != input.ConfirmPassword {
+		err = errPasswordsDiffer
+		status, fault = http.StatusUnprocessableEntity, fieldError("confirmPassword", "Passwords don't match.")
+	} else if err == nil {
+		if _, err = a.Accounts.SignUp(r.Context(), accounts.SignUp(input.dto)); err != nil {
 			var ok bool
 			if status, fault, ok = clientFault(err); !ok {
 				status = a.formFault(w, err)
@@ -74,20 +98,29 @@ func (a *Application) SignupFormHandler(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if err != nil {
-		data := map[string]any{"Username": input.UserName, "Email": input.EmailAddress}
-		if fault.Field == "password" {
-			data["PasswordError"] = fault.Message
-		} else {
+		data := map[string]any{"Username": input.UserName, "Email": input.EmailAddress, "Next": next}
+		if fault.Field == "" {
 			data["Error"] = fault.Message
+		} else {
+			data["Errors"] = map[string]string{fault.Field: fault.Message}
 		}
 		if err := a.Templates.RenderPartial(w, status, "signup.tmpl", "signup_form", data); err != nil {
 			a.serverError(w, err)
 		}
 		return
 	}
-	w.Header().Set("HX-Redirect", "/login")
-	w.WriteHeader(http.StatusOK)
+	token, err := a.Accounts.LogIn(r.Context(), input.EmailAddress, input.Password)
+	if err != nil {
+		// The account exists, so they can still log in themselves.
+		a.logError(err)
+		w.Header().Set("HX-Redirect", "/login")
+		return
+	}
+	a.keepLoggedIn(w, token)
+	w.Header().Set("HX-Redirect", cmp.Or(next, "/events?msg=welcome"))
 }
+
+var errPasswordsDiffer = errors.New("the two passwords differ")
 
 // formFault is the status for a failed form. When the fault is ours it logs
 // the cause, and marks the reply so the page shows it despite the 500.

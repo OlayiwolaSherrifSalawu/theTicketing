@@ -1,98 +1,83 @@
-{{define "title"}}See what's on and book your seat{{end}}
+{{define "title"}}Pick a day and see what's on{{end}}
+{{define "page"}}home{{end}}
 
 {{define "content"}}
 {{template "nav" .}}
 
 <main>
-  {{if .Flash}}<div class="mx-auto w-full max-w-6xl px-4 pt-6">{{template "flash" .}}</div>{{end}}
-  <header class="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-14 lg:py-20 {{if .Next}}lg:grid-cols-[1.15fr_1fr]{{end}}">
-    <div class="min-w-0">
-      <h1 class="text-4xl font-bold tracking-tight text-balance text-ink sm:text-6xl">See what's on. Book your seat.</h1>
-      <p class="mt-5 max-w-xl text-lg text-ink-soft">Concerts, meetups, matches and food festivals, all in one place. Pick an event, choose your tickets and you're in.</p>
-
-      <form action="/events" class="mt-8 flex max-w-xl flex-col gap-3 rounded-2xl border border-hairline bg-white p-3 sm:flex-row">
-        <label class="sr-only" for="landing-name">Event name</label>
-        <input id="landing-name" type="search" name="eventName" placeholder="Search events" class="min-w-0 flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand-500" />
-        <label class="sr-only" for="landing-location">Location</label>
-        <input id="landing-location" type="search" name="location" placeholder="City or area" class="min-w-0 flex-1 rounded-lg bg-brand-50 px-4 py-2.5 text-base text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-brand-500" />
-        <button type="submit" class="rounded-lg bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Search</button>
+  <section class="band">
+    <div class="w">
+      {{template "flash" .}}
+      <h1>Pick a day. See what's on.</h1>
+      <form action="/events" class="seek">
+        <input type="search" name="eventName" aria-label="Event name" placeholder="Event name" class="field" />
+        <input type="search" name="location" aria-label="City or area" placeholder="City or area" class="field" />
+        <button type="submit" class="btn">Search</button>
       </form>
+      <nav class="cats" aria-label="Categories">
+        {{range .Categories}}<a href="/events?category={{.}}">{{.}}</a>{{end}}
+      </nav>
 
-      <p class="mt-5"><a href="/discover" class="font-semibold text-brand-600 hover:text-brand-700">See what's on near you →</a></p>
-
-      <ul class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium" aria-label="Browse by category">
-        {{range .Categories}}<li><a href="/events?category={{.}}" class="text-ink-soft underline decoration-brand-500/40 underline-offset-4 hover:text-brand-600">{{.}}</a></li>{{end}}
-      </ul>
-    </div>
-
-    {{with .Next}}
-    <!-- The soonest event still on sale, drawn as a ticket. -->
-    <a href="/event/{{.ID}}" class="group relative block min-w-0 overflow-hidden rounded-3xl bg-brand-600 text-white transition-transform hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500 motion-reduce:transition-none lg:rotate-2">
-      <div class="p-8 pb-10">
-        <p class="text-sm font-medium">Next up · {{.Category}}</p>
-        <h2 class="mt-3 text-3xl font-bold text-balance">{{.Name}}</h2>
-        <dl class="mt-8 grid grid-cols-2 gap-x-4 gap-y-5">
-          <div>
-            <dt class="text-sm">Date</dt>
-            <dd class="mt-0.5 font-semibold"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></dd>
-          </div>
-          <div>
-            <dt class="text-sm">Starts</dt>
-            <dd class="mt-0.5 font-semibold"><time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time></dd>
-          </div>
-          <div class="col-span-2">
-            <dt class="text-sm">Location</dt>
-            <dd class="mt-0.5 font-semibold">{{.Location}}</dd>
-          </div>
-        </dl>
-      </div>
-      <div class="relative border-t-2 border-dashed border-white/50">
-        <span class="absolute -left-4 -top-4 h-8 w-8 rounded-full bg-brand-50" aria-hidden="true"></span>
-        <span class="absolute -right-4 -top-4 h-8 w-8 rounded-full bg-brand-50" aria-hidden="true"></span>
-        <div class="flex items-center justify-between gap-4 p-8 pt-7">
-          <span class="text-2xl font-bold">{{.PriceLabel}}</span>
-          <span class="font-semibold underline-offset-4 group-hover:underline">View event →</span>
-        </div>
-      </div>
-    </a>
-    {{end}}
-  </header>
-
-  {{if .Events}}
-  <section class="mx-auto w-full max-w-6xl px-4 py-12">
-    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-      <h2 class="text-2xl font-bold text-ink">Coming up</h2>
-      <a href="/events" class="font-semibold text-brand-600 hover:text-brand-700">See all events →</a>
-    </div>
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {{range .Events}}{{template "event_card" .}}{{end}}
+      <ol class="days" aria-label="The next few weeks">
+        {{range $i, $d := .Days}}<li style="--i: {{$i}}">
+          {{- with $d.Event}}<a href="#e-{{.ID}}" aria-label="{{$d.Date.Format "Monday 2 January"}}: {{.Name}}{{if $d.More}} and {{$d.More}} more{{end}}"><small>{{$d.Mark}}</small><b>{{$d.Date.Day}}</b></a>
+          {{- else}}<span><small>{{$d.Mark}}</small><b>{{$d.Date.Day}}</b></span>{{end -}}
+        </li>{{end}}
+      </ol>
     </div>
   </section>
+
+  {{if .Events}}
+  <section class="w plan">
+    <!-- Shows the event picked in the strip or pointed at in the list. The
+         script fills it from the <template> in that event's row. -->
+    <aside class="pick" id="pick">{{template "pick" index .Events 0}}</aside>
+    <p id="picked" role="status" class="sr-only"></p>
+    <div>
+      <ol class="agenda" id="agenda">
+        {{range $i, $e := .Events}}
+        <li id="e-{{.ID}}" data-theme="{{theme .Category}}"{{if eq $i 0}} class="on"{{end}}>
+          <a href="/event/{{.ID}}">
+            <span class="d"><b><time datetime="{{isoTime .StartTime}}" data-local="day">{{.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .StartTime}}" data-local="month">{{.StartTime.UTC.Format "January"}}</time></span>
+            <div class="min-w-0"><h2 class="break-words">{{.Name}}</h2><span class="s"><time datetime="{{isoTime .StartTime}}" data-local="weekday">{{.StartTime.UTC.Format "Monday"}}</time> <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</span></div>
+            <span class="p">{{.PriceLabel}}{{if .Status}}<small>{{.Status}}</small>{{end}}</span>
+          </a>
+          <template>{{template "pick" .}}</template>
+        </li>
+        {{end}}
+      </ol>
+      <p class="mt-6"><a href="/events" class="link">All events</a><a href="/discover" class="link ml-6">What's on near you</a></p>
+    </div>
+  </section>
+  {{else}}
+  <section class="w page"><div class="empty"><h2>No events yet</h2><p>They appear here, in date order, as soon as organizers publish them.</p></div></section>
   {{end}}
 
-  <section class="mt-8 border-y border-hairline bg-white">
-    <div class="mx-auto grid w-full max-w-6xl gap-12 px-4 py-16 md:grid-cols-2 md:gap-16">
+  <section class="host">
+    <div class="w">
       <div>
-        <h2 class="text-2xl font-bold text-ink">Going to an event</h2>
-        <ol class="mt-6 list-decimal space-y-4 pl-5 text-ink-soft marker:font-bold marker:text-brand-600">
-          <li class="pl-2"><strong class="font-semibold text-ink">Find it.</strong> Search by name or place, or filter by category.</li>
-          <li class="pl-2"><strong class="font-semibold text-ink">Book it.</strong> Take up to 10 tickets at a time. A seat you book is yours and can't be sold twice.</li>
-          <li class="pl-2"><strong class="font-semibold text-ink">Change of plans?</strong> Cancel from My Tickets any time before the event starts.</li>
-        </ol>
-        <a href="/events" class="mt-8 inline-block rounded-lg border border-hairline px-5 py-2.5 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Browse events</a>
+        <h2>Hosting an event?</h2>
+        <p class="mt-3 mb-6 max-w-[52ch] text-ink-soft">Add the date, place, price and number of tickets, and it goes on the calendar right away. Watch it fill up from My events, and raise the capacity whenever you need more room.</p>
+        <a href="/event/new" class="btn">Create an event</a>
       </div>
       <div>
-        <h2 class="text-2xl font-bold text-ink">Hosting an event</h2>
-        <ol class="mt-6 list-decimal space-y-4 pl-5 text-ink-soft marker:font-bold marker:text-brand-600">
-          <li class="pl-2"><strong class="font-semibold text-ink">Publish it.</strong> Add the date, place, price and number of tickets. It goes live right away.</li>
-          <li class="pl-2"><strong class="font-semibold text-ink">Watch it fill.</strong> My Events shows how many tickets each event has sold.</li>
-          <li class="pl-2"><strong class="font-semibold text-ink">Need more room?</strong> Edit the details or raise the capacity whenever you like.</li>
-        </ol>
-        <a href="/event/new" class="mt-8 inline-block rounded-lg bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Create an event</a>
+        <h2>Going to one?</h2>
+        <p class="mt-3 mb-6 max-w-[52ch] text-ink-soft">Take up to 10 tickets at a time. A seat you book is yours and can't be sold twice, and you can cancel from My tickets any time before the event starts.</p>
+        <a href="/events" class="btn line">Browse events</a>
       </div>
     </div>
   </section>
 </main>
 
 {{template "footer" .}}
+{{end}}
+
+{{define "pick"}}
+{{if .ImageURL}}<img src="{{.ImageURL}}" alt="" />{{end}}
+<div class="in">
+  <h2 class="break-words">{{.Name}}</h2>
+  <p><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time>, <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time><br />{{.Location}}</p>
+  {{if .Description}}<p class="mt-3 line-clamp-4">{{.Description}}</p>{{end}}
+  <a href="/event/{{.ID}}" class="btn" data-photo-link>{{if .SoldOut}}Sold out, see the event{{else if eq .PriceLabel "Free"}}Reserve your spot{{else}}Get tickets, {{.PriceLabel}}{{end}}</a>
+</div>
 {{end}}

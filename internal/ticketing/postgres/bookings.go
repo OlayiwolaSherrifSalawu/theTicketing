@@ -39,8 +39,8 @@ func (s *Bookings) Book(ctx context.Context, eventID, userID string, qty int) (*
 	var e ticketing.Event
 	err = tx.QueryRowContext(ctx, `UPDATE events SET available_tickets = available_tickets - $2
 		WHERE id = $1 AND available_tickets >= $2 AND start_time > now()
-		RETURNING price_cents, event_name, start_time, location`, eventID, qty).
-		Scan(&e.PriceCents, &t.EventName, &t.StartTime, &t.Location)
+		RETURNING price_cents, event_name, start_time, location, category`, eventID, qty).
+		Scan(&e.PriceCents, &t.EventName, &t.StartTime, &t.Location, &t.Category)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, whyNotBookable(ctx, tx, eventID)
 	}
@@ -75,12 +75,12 @@ func whyNotBookable(ctx context.Context, tx *sql.Tx, eventID string) error {
 }
 
 // ByUser lists a user's bookings, newest first, with the event's
-// name, date and location attached.
+// name, date, location and category attached.
 func (s *Bookings) ByUser(ctx context.Context, userID string) ([]*ticketing.Ticket, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	rows, err := s.DB.QueryContext(ctx, `SELECT t.id, t.event_id, t.user_id, t.quantity, t.total_cents, t.status,
-			t.created_at, e.event_name, e.start_time, e.location
+			t.created_at, e.event_name, e.start_time, e.location, e.category
 		FROM tickets t JOIN events e ON e.id = t.event_id
 		WHERE t.user_id = $1
 		ORDER BY t.created_at DESC, t.id`, userID)
@@ -93,7 +93,7 @@ func (s *Bookings) ByUser(ctx context.Context, userID string) ([]*ticketing.Tick
 	for rows.Next() {
 		t := &ticketing.Ticket{}
 		if err := rows.Scan(&t.Id, &t.EventId, &t.UserId, &t.Quantity, &t.TotalCents, &t.Status,
-			&t.CreatedAt, &t.EventName, &t.StartTime, &t.Location); err != nil {
+			&t.CreatedAt, &t.EventName, &t.StartTime, &t.Location, &t.Category); err != nil {
 			return nil, err
 		}
 		tickets = append(tickets, t)

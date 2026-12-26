@@ -3,38 +3,42 @@
 {{define "content"}}
 {{template "nav" .}}
 
-<main class="mx-auto w-full max-w-2xl px-4 py-8">
-  <a href="/discover" class="text-sm font-medium text-ink-soft hover:text-ink">← Near you</a>
-  <h1 class="mt-4 text-3xl font-bold text-ink">Add an event link</h1>
-  <p class="mt-2 text-ink-soft">Seen something on another site, a blog or Instagram? Paste its link and it appears on Near you, linking back to the original.</p>
+<main>
+  <header class="band"><div class="w narrow">
+    <a href="/discover" class="back">Near you</a>
+    <h1>Add an event link</h1>
+    <p class="sub">Seen something on another site, a blog or Instagram? Paste its link and it appears on Near you, linking back to the original.</p>
+  </div></header>
+  <div class="w narrow page">
 
-  <div class="mt-6">{{template "flash" .}}</div>
+  {{template "flash" .}}
 
-  <div id="link-form-wrapper" class="rounded-2xl border border-hairline bg-white p-6 sm:p-8">
+  <div id="link-form-wrapper">
     {{template "link_form" .Form}}
   </div>
-  <p class="mt-4 text-sm text-ink-soft">Hosting it yourself? <a href="/event/new" class="font-semibold text-brand-600 hover:text-brand-700">Create it here</a> so people can book tickets.</p>
+  <p class="mt-4 text-sm text-ink-soft">Hosting it yourself? <a href="/event/new" class="link">Create it here</a> so people can book tickets.</p>
 
   {{if .Links}}
   <section class="mt-10">
-    <h2 class="text-xl font-bold text-ink">Links you've added</h2>
-    <ul class="mt-4 divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
+    <h2 class="text-2xl">Links you've added</h2>
+    <ul class="mt-4 divide-y divide-hairline border-y border-hairline">
       {{range .Links}}
-      <li class="flex items-center gap-4 p-5">
+      <li class="flex items-center gap-4 py-5">
         <div class="min-w-0 flex-1">
-          <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="font-bold break-words text-ink hover:text-brand-600">{{.Title}} ↗</a>
+          <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="font-bold break-words hover:underline">{{.Title}} ↗</a>
           <p class="mt-1 text-sm break-words text-ink-soft">{{.Day}} · {{.Address}} · {{.Source}}</p>
-          {{if .Hidden}}<p class="mt-1 text-sm font-medium text-brand-700">Hidden while we check reports about it.</p>{{end}}
+          {{if .Hidden}}<p class="mt-1 text-sm font-semibold text-bad">Hidden while we check reports about it.</p>{{end}}
         </div>
         <form hx-post="/discover/add/remove" hx-swap="none" hx-confirm="Remove this link from Near you?">
           <input type="hidden" name="url" value="{{.URL}}" />
-          <button type="submit" aria-label="Remove {{.Title}}" class="rounded-lg border border-hairline px-3 py-2 text-sm font-semibold text-ink hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">Remove</button>
+          <button type="submit" aria-label="Remove {{.Title}}" class="btn line sm">Remove</button>
         </form>
       </li>
       {{end}}
     </ul>
   </section>
   {{end}}
+</div>
 </main>
 
 {{template "footer" .}}

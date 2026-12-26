@@ -39,7 +39,7 @@ func (noUsers) ByID(context.Context, string) (*accounts.User, error) {
 func TestAccountFormsDuringOutage(t *testing.T) {
 	app := newTestApp(t)
 	router := app.Routes()
-	const body = `{"emailAddress":"ada@example.com","userName":"ada","password":"password1"}`
+	const body = `{"emailAddress":"ada@example.com","userName":"ada","password":"password1","confirmPassword":"password1"}`
 	post := func(path string) (*httptest.ResponseRecorder, string) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
@@ -85,6 +85,21 @@ func TestPolicyPages(t *testing.T) {
 		app.ContactEmail = "help@example.com"
 		if !strings.Contains(get(path), "mailto:help@example.com") {
 			t.Errorf("%s doesn't show the contact address", path)
+		}
+	}
+}
+
+// A typo in a password you can't see must not become your password.
+func TestSignupConfirmsPassword(t *testing.T) {
+	app := newTestApp(t)
+	app.Accounts.Users = brokenUsers{} // reaching the store would be a 500
+	for _, confirm := range []string{"passwrod1", ""} {
+		rec := httptest.NewRecorder()
+		app.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(
+			`{"emailAddress":"ada@example.com","userName":"ada","password":"password1","confirmPassword":"`+confirm+`"}`)))
+		page := rec.Body.String()
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(page, "Passwords don&#39;t match") || !strings.Contains(page, `value="ada@example.com"`) || strings.Contains(page, "password1") {
+			t.Errorf("confirming with %q: %d\n%s", confirm, rec.Code, page)
 		}
 	}
 }
