@@ -21,6 +21,7 @@ type EventCard struct {
 	Description string
 	Status      string // "Sold out" or "7 left"; empty when there are plenty
 	SoldOut     bool
+	Friends     string // "ada is going", for a visitor with friends
 	Category    string
 	PriceLabel  string
 	ImageURL    string // the organizer's picture, or one for the category

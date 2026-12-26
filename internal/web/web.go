@@ -9,6 +9,7 @@ import (
 
 	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
 	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
+	friendsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/app"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
@@ -18,6 +19,7 @@ type Application struct {
 	Accounts      *accountsapp.Service
 	Ticketing     *ticketingapp.Service
 	Discovery     *discoveryapp.Service
+	Friends       *friendsapp.Service
 	Templates     web.TemplateCache
 	PingDB        func(context.Context) error // for the health check
 	InfoLogger    *log.Logger

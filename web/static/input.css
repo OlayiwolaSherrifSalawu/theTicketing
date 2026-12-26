@@ -227,6 +227,12 @@
   .step input { width: 34px; height: 46px; text-align: center; font-weight: 600; appearance: textfield; }
   .step input::-webkit-inner-spin-button { appearance: none; }
 
+  /* Friends */
+  .with { font-weight: 600; color: var(--go); }
+  .with::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+  .people li { display: flex; align-items: center; gap: 12px; min-height: 64px; border-bottom: 1px solid var(--color-hairline); }
+  .badge { display: inline-block; min-width: 22px; margin-left: 6px; padding: 1px 6px; border-radius: 11px; background: var(--band-ink); color: var(--band); font-size: 0.875rem; font-weight: 700; line-height: 20px; text-align: center; }
+
   /* My tickets: a stub with the date on it */
   .stub { display: grid; grid-template-columns: 84px minmax(0, 1fr); border-radius: 6px; overflow: hidden; background: var(--tint); }
   .stub .d { display: flex; flex-direction: column; justify-content: center; background: var(--band); color: var(--band-ink); padding: 18px 8px; text-align: center; font-weight: 600; line-height: 1.2; }
@@ -281,7 +287,7 @@
     .agenda h2, .agenda h3 { font-size: 1.4375rem; }
     .agenda .p { font-size: 1.25rem; }
     .agenda li.on > a { background: var(--band); color: var(--band-ink); border-radius: 6px; }
-    .agenda li.on :is(.d, .d b, .s, .p small) { color: inherit; }
+    .agenda li.on :is(.d, .d b, .s, .p small, .with) { color: inherit; }
     .host > .w { grid-template-columns: 1fr 1fr; align-items: center; }
     .ev { grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto auto 1fr; }
     .ev > * { grid-column: 1; }
@@ -319,6 +325,8 @@
   .notice, .hint.ok { animation: settle 0.3s; }
   /* A ticket you just booked comes out of the slot. */
   .printed { animation: print 1.1s 0.25s steps(14) backwards; }
+  @keyframes sent { from { opacity: 0; transform: scale(0.7); } 60% { transform: scale(1.08); } }
+  .sent.sent { animation: sent 0.35s; }
   .menu[open] .drop { animation: settle 0.2s; }
 
   @supports (animation-timeline: view()) {

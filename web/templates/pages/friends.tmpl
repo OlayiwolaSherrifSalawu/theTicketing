@@ -1,0 +1,126 @@
+{{define "title"}}Friends{{end}}
+
+{{define "content"}}
+{{template "nav" .}}
+
+<main>
+  <header class="band"><div class="w">
+    <h1>Friends</h1>
+    <p class="sub">See where people you know are going, and invite them along.</p>
+  </div></header>
+  <div class="w page" id="friends-panel" hx-target="#friends-panel" hx-swap="innerHTML">{{template "friends_panel" .Panel}}</div>
+</main>
+
+{{template "footer" .}}
+{{end}}
+
+{{define "friends_panel"}}
+{{with .Note}}<div role="status" class="notice mb-8">{{.}}</div>{{end}}
+
+{{if .Invites}}
+<section class="mb-12">
+  <h2 class="mb-4 text-2xl">You're invited</h2>
+  <ul class="space-y-4">
+    {{range .Invites}}
+    <li class="stub" data-theme="{{theme .Category}}">
+      <div class="d" aria-hidden="true"><b><time datetime="{{isoTime .StartTime}}" data-local="day">{{.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .StartTime}}" data-local="month-short">{{.StartTime.UTC.Format "Jan"}}</time></div>
+      <div class="in sm:flex sm:items-center sm:gap-6">
+        <div class="min-w-0 flex-1">
+          <p class="with">{{range $i, $n := .Friends}}{{if $i}}, {{end}}{{$n}}{{end}} invited you</p>
+          <h3 class="text-xl break-words">{{.EventName}}</h3>
+          <p class="mt-1 text-ink-soft"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time>, <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</p>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 sm:mt-0">
+          <a href="/event/{{.EventID}}{{if .Token}}?invite={{.Token}}{{end}}" class="btn sm whitespace-nowrap" aria-label="See {{.EventName}}">See event</a>
+          <form hx-post="/friends/dismiss"><input type="hidden" name="id" value="{{.EventID}}" /><button type="submit" class="link py-2" aria-label="Dismiss the invitation to {{.EventName}}">Dismiss</button></form>
+        </div>
+      </div>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
+{{if .Asking}}
+<section class="mb-12">
+  <h2 class="mb-2 text-2xl">Friend requests</h2>
+  <ul class="people">
+    {{range .Asking}}
+    <li>
+      <span class="min-w-0 flex-1 truncate font-semibold">{{.UserName}}</span>
+      <form hx-post="/friends/accept"><input type="hidden" name="id" value="{{.ID}}" /><button type="submit" class="btn sm" aria-label="Accept {{.UserName}}">Accept</button></form>
+      <form hx-post="/friends/decline"><input type="hidden" name="id" value="{{.ID}}" /><button type="submit" class="btn line sm" aria-label="Decline {{.UserName}}">Decline</button></form>
+    </li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
+<div class="grid gap-x-16 gap-y-12 min-[900px]:grid-cols-[minmax(0,1fr)_380px]">
+  {{if .Friends}}{{template "friends_lists" .}}{{template "friends_add" .}}
+  {{else}}{{template "friends_add" .}}{{template "friends_lists" .}}{{end}}
+</div>
+{{end}}
+
+{{define "friends_add"}}
+<aside class="space-y-6 self-start rounded-lg bg-tint p-6 min-[900px]:order-2">
+  <form hx-post="/friends/add" hx-disabled-elt="find button">
+    <h2 class="text-2xl">Add a friend</h2>
+    <label for="username" class="label mt-4">Their username</label>
+    <div class="flex gap-2">
+      <input id="username" name="username" type="text" required maxlength="50" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{.Typed}}" class="field min-w-0 flex-1"{{if .Error}} aria-invalid="true" aria-describedby="username-error" autofocus{{end}} />
+      <button type="submit" class="btn">Add</button>
+    </div>
+    <p id="username-error" role="alert" class="hint bad">{{.Error}}</p>
+    {{if .Asked}}<p class="hint">Waiting for {{range $i, $p := .Asked}}{{if $i}}, {{end}}{{$p.UserName}}{{end}}</p>{{end}}
+  </form>
+  <div class="border-t border-hairline pt-6">
+    <label for="add-url" class="label">Or send them your link</label>
+    <input id="add-url" type="text" readonly value="{{.AddURL}}" onfocus="this.select()" class="field" />
+    <div class="mt-3 flex flex-wrap gap-2">
+      <button type="button" data-copy="#add-url" class="btn line sm">Copy link</button>
+      <a href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer" class="btn sm">Send on WhatsApp</a>
+    </div>
+  </div>
+  <form hx-post="/friends/sharing" hx-trigger="change" class="border-t border-hairline pt-6">
+    <label class="flex cursor-pointer items-start gap-3">
+      <input type="checkbox" name="share" value="yes" class="mt-1 h-5 w-5 shrink-0"{{if .SharesPlans}} checked{{end}} />
+      <span><span class="font-semibold">Let friends see where I'm going</span><span class="hint block">Only friends you've accepted, and only events you have tickets for.</span></span>
+    </label>
+  </form>
+</aside>
+{{end}}
+
+{{define "friends_lists"}}
+<div class="min-w-0 space-y-12">
+  <section>
+    <h2 class="text-2xl">Where your friends are going</h2>
+    {{if .Outings}}
+    <ol class="agenda mt-2">
+      {{range .Outings}}
+      <li data-theme="{{theme .Category}}"><a href="/event/{{.EventID}}">
+        <span class="d"><b><time datetime="{{isoTime .StartTime}}" data-local="day">{{.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .StartTime}}" data-local="month">{{.StartTime.UTC.Format "January"}}</time></span>
+        <div class="min-w-0"><h3 class="break-words">{{.EventName}}</h3><span class="s"><time datetime="{{isoTime .StartTime}}" data-local="weekday">{{.StartTime.UTC.Format "Monday"}}</time> <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</span><p class="with">{{range $i, $n := .Friends}}{{if $i}}, {{end}}{{$n}}{{end}}</p></div>
+      </a></li>
+      {{end}}
+    </ol>
+    {{else}}
+    <p class="mt-2 text-ink-soft">{{if .Friends}}None of your friends have tickets to a public event right now.{{else}}Add a friend, and the events they have tickets for show up here once they accept.{{end}}</p>
+    {{end}}
+  </section>
+
+  {{if .Friends}}
+  <section>
+    <h2 class="mb-2 text-2xl">Your friends</h2>
+    <ul class="people">
+      {{range .Friends}}
+      <li>
+        <span class="min-w-0 flex-1 truncate font-semibold">{{.UserName}}</span>
+        <form hx-post="/friends/remove" hx-confirm="Remove {{.UserName}} from your friends? You'll stop seeing each other's events."><input type="hidden" name="id" value="{{.ID}}" /><button type="submit" class="link py-2" aria-label="Remove {{.UserName}}">Remove</button></form>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+</div>
+{{end}}

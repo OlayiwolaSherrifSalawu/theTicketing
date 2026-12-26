@@ -31,6 +31,7 @@
   <h3>{{.Name}}</h3>
   <p class="mt-1 text-ink-soft"><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time></p>
   <p class="m"><span class="min-w-0 text-ink-soft">{{.Location}}</span><b class="shrink-0">{{.PriceLabel}}</b></p>
+  {{with .Friends}}<p class="with mt-1.5">{{.}}</p>{{end}}
   {{if .Status}}<p class="mt-2"><span class="tag{{if .SoldOut}} quiet{{end}}">{{.Status}}</span></p>{{end}}
 </a>
 {{end}}

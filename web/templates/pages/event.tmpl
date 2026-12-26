@@ -31,6 +31,7 @@
           <dd>{{.Event.Location}}{{if .Event.StreamURL}}<span><a href="{{.Event.StreamURL}}" target="_blank" rel="noopener noreferrer" class="link">Or watch the livestream ↗</a></span>{{end}}</dd>
         </div>
       </dl>
+      {{with .Friends.Going}}<p class="with mt-5">{{.}}</p>{{end}}
     </div>
 
     <!-- Before the description in the source, so phones reach "book" first; on
@@ -38,22 +39,50 @@
     <aside class="book-side">{{template "booking_panel" .Booking}}</aside>
 
     <div>
-      {{if .InviteURL}}
-      <section class="mb-10">
-        <h2 class="text-2xl">Invite link</h2>
-        <p class="mt-2 text-ink-soft">Only people with this link can see the event and book tickets.</p>
-        <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-          <input id="invite-url" type="text" readonly value="{{.InviteURL}}" aria-label="Invite link" onfocus="this.select()" class="field min-w-0 flex-1" />
-          <button type="button" data-copy="#invite-url" class="btn">Copy link</button>
-        </div>
-        <button hx-post="/event/{{.Event.Id}}/invite/reset" hx-confirm="Create a new link? The current one will stop working. People who already booked keep their tickets." class="link mt-4">Replace this link</button>
-      </section>
-      {{end}}
       <h2 class="text-2xl">About this event</h2>
       <p class="mt-3 max-w-[62ch] whitespace-pre-line text-ink-soft">{{or .Event.Description "The organizer hasn't added a description yet."}}</p>
+      {{template "event_friends" .}}
     </div>
   </div>
 </main>
 
 {{template "footer" .}}
+{{end}}
+
+{{define "event_friends"}}
+{{$private := .Event.IsPrivate}}{{$owner := .IsOwner}}{{$id := .Event.Id}}
+{{with .Friends}}{{if .MayShare}}
+<section class="mt-12" id="friends">
+  <h2 class="text-2xl">Go with friends</h2>
+  {{if .Rows}}
+  <ul class="people mt-4">{{range .Rows}}{{template "invite_row" .}}{{end}}</ul>
+  {{else if .LoggedIn}}
+  <p class="mt-2 text-ink-soft"><a href="/friends" class="link">Add friends</a> to see which events they're going to and invite them here.</p>
+  {{else}}
+  <p class="mt-2 text-ink-soft"><a href="/login?next=/event/{{.EventID}}{{.Invite}}" class="link">Log in</a> to see which friends are going and invite them.</p>
+  {{end}}
+  <p class="mt-6">{{if $private}}Anyone with this link can see the event and book tickets, so only send it to people you want there.{{else}}Or send the link to anyone.{{end}}</p>
+  <div class="mt-3 flex flex-col gap-3 sm:flex-row">
+    <input id="share-url" type="text" readonly value="{{.ShareURL}}" aria-label="Link to this event" onfocus="this.select()" class="field min-w-0 flex-1" />
+    <button type="button" data-copy="#share-url" class="btn line">Copy link</button>
+    <a href="{{.WhatsAppURL}}" target="_blank" rel="noopener noreferrer" class="btn">Send on WhatsApp</a>
+  </div>
+  {{if and $private $owner}}<button hx-post="/event/{{$id}}/invite/reset" hx-confirm="Create a new link? The current one will stop working, and so will invitations sent with it. People who already booked keep their tickets." class="link mt-4">Replace this link</button>{{end}}
+</section>
+{{end}}{{end}}
+{{end}}
+
+{{define "invite_row"}}
+<li id="invite-{{.ID}}">
+  <span class="min-w-0 flex-1 truncate font-semibold">{{.UserName}}</span>
+  {{if .Error}}<span role="alert" class="hint bad">{{.Error}}</span>
+  {{else if .Going}}<span class="tag good">Going</span>
+  {{else if .Invited}}<span class="tag sent" role="status">✓ Invited</span>
+  {{else}}
+  <form hx-post="/event/{{.EventID}}/invite{{.Invite}}" hx-target="#invite-{{.ID}}" hx-swap="outerHTML" hx-disabled-elt="find button">
+    <input type="hidden" name="id" value="{{.ID}}" />
+    <button type="submit" class="btn line sm" aria-label="Invite {{.UserName}}">Invite</button>
+  </form>
+  {{end}}
+</li>
 {{end}}

@@ -17,7 +17,7 @@
       <a href="/signup" class="btn sm">Sign up</a>
       {{end}}
       <details class="menu">
-        <summary>Menu</summary>
+        <summary>Menu{{if .User}}{{template "badge" .Waiting}}{{end}}</summary>
         <nav class="drop" aria-label="Menu">
           {{template "nav_links" .}}
           {{if .User}}
@@ -39,12 +39,15 @@
 <a href="/discover"{{if eq .Active "discover"}} aria-current="page"{{end}}>Near you</a>
 {{if .User}}
 <a href="/my/tickets"{{if eq .Active "tickets"}} aria-current="page"{{end}}>My tickets</a>
+<a href="/friends"{{if eq .Active "friends"}} aria-current="page"{{end}}>Friends{{template "badge" .Waiting}}</a>
 <a href="/my/events"{{if eq .Active "events"}} aria-current="page"{{end}}>My events</a>
 {{if .Admin}}<a href="/admin/links"{{if eq .Active "review"}} aria-current="page"{{end}}>Review links</a>{{end}}
 {{else}}
 <a href="/event/new">Host an event</a>
 {{end}}
 {{end}}
+
+{{define "badge"}}{{if .}}<span class="badge">{{.}}<span class="sr-only"> waiting</span></span>{{end}}{{end}}
 
 {{define "flash"}}{{if .Flash}}<div role="status" class="notice mb-7">{{.Flash}}</div>{{end}}{{end}}
 

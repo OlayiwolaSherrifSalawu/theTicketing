@@ -15,6 +15,8 @@ import (
 	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
+	friendsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/app"
+	friends "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/domain"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
@@ -35,6 +37,11 @@ type noEvents struct{ ticketing.Events }
 
 func (noEvents) List(context.Context, ticketing.Filter) ([]*ticketing.Event, error) { return nil, nil }
 
+// noFriends is a store where nobody knows anyone.
+type noFriends struct{ friends.Store }
+
+func (noFriends) Waiting(context.Context, string) (int, error) { return 0, nil }
+
 // newTestApp builds an Application that has members but no events. Only use
 // it for paths that are rejected before any other query runs.
 func newTestApp(t *testing.T) *Application {
@@ -51,6 +58,7 @@ func newTestApp(t *testing.T) *Application {
 		Accounts:    &accountsapp.Service{Tokens: tokens, Users: anyUser{}},
 		Ticketing:   &ticketingapp.Service{Events: noEvents{}},
 		Discovery:   &discoveryapp.Service{},
+		Friends:     &friendsapp.Service{Store: noFriends{}},
 		Templates:   templates,
 		InfoLogger:  log.New(io.Discard, "", 0),
 		ErroMessage: log.New(io.Discard, "", 0),

@@ -81,9 +81,13 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	data["Card"] = buildEventCard(event)
 	user := data["User"].(*accounts.User)
 	data["Booking"] = newBookingPanel(event, user, 1, "", inviteQuery(r, event))
-	if event.IsPrivate() && isOwner(event, user) {
-		data["InviteURL"] = a.inviteURL(r, event)
+	data["IsOwner"] = isOwner(event, user)
+	circle, err := a.eventFriends(r, event, user)
+	if err != nil {
+		a.serverError(w, err)
+		return
 	}
+	data["Friends"] = circle
 	a.render(w, http.StatusOK, "event.tmpl", data)
 }
 

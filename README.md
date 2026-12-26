@@ -20,6 +20,8 @@ The backend is a JSON API built on the standard library's `net/http` router and 
   - Logged-in users can publish events.
   - Only the organizer can edit or delete an event.
 - **Private events:** hidden from every listing. Only the organizer, people with the invite link and ticket holders can open or book one. The link can be replaced at any time.
+- **Friends:** add people by username or with a link; nothing is shared until they accept. Friends see which events the other is going to, on the calendar, on event pages and on the Friends page. Anyone can switch that off for themselves.
+- **Invitations:** invite a friend on the site, or send the event by WhatsApp or as a link.
 - **Livestreams:** an event can carry a link to its stream.
 - **Near you:** finds events around a place or the visitor's location, filtered by category, price, date and distance. It combines events published here with listings from Eventbrite and Luma, which link back to the original. It covers 40 cities in Nigeria, Ghana, Kenya, Uganda, Tanzania, Rwanda and South Africa.
 - **Event links:** members can paste a link to an event we missed. The page's own event data fills in the form, and the listing shows on Near you, marked as shared by a member. Members can report a bad link; three reports hide it until the moderator keeps or removes it, and a removed link can't be added again.
@@ -135,9 +137,11 @@ flowchart LR
         H --> A["Accounts: internal/accounts"]
         H --> K["Ticketing: internal/ticketing"]
         H --> N["Discovery: internal/discovery"]
+        H --> R["Friends: internal/friends"]
     end
     A --> DB
     K --> DB
+    R --> DB
     N --> DB[("PostgreSQL")]
     N --> Sites["Luma, Eventbrite, shared links"]
     Seed["cmd/seed"] --> F["Dataset: internal/seed"] --> DB
@@ -165,6 +169,7 @@ flowchart LR
 
 - **Discovery never makes a visitor wait on another site.** Listings are read in the background, at most every 12 hours per city, and searches run against the database. The fetcher reads only the schema.org data in public listing pages, sends four spaced-out requests per city, and stops asking a source the first time it refuses. X and Instagram disallow automated access, so the page links to a search there instead.
 - **Shared links can't be aimed at private systems.** A pasted link comes from a stranger, so the server reads only `https` pages on port 443, checks the resolved IP address at the moment of connecting (which also covers redirects and names that point inside), and refuses private and reserved ranges. Each member gets 20 page reads an hour and 10 listings a day, and pages on X, Instagram, Facebook, TikTok and LinkedIn are never read; the member types those details in.
+- **Friends can't widen who sees what.** Queries about friends return only accepted friends who share their plans, and usernames, never emails. The Friends page lists public events only. An invitation to a private event carries the link it was sent with, so replacing that link withdraws it, and someone who holds a ticket but not the link can't pass the event on. A declined request looks the same to the sender as one still waiting.
 - **Location stays private.** Coordinates are rounded to about 1 km in the browser, matched against a built-in list of places, and kept out of the logs, as are invite tokens.
 
 ### Data model
@@ -175,11 +180,15 @@ erDiagram
     users ||--o{ tickets : books
     events ||--o{ tickets : has
     artist ||--o{ events : performs
+    users ||--o{ friendships : "asks or is asked"
+    users ||--o{ event_invites : "sends or receives"
+    events ||--o{ event_invites : has
     users {
         uuid id PK
         varchar username UK
         text email_address UK
         text password "bcrypt hash"
+        boolean shares_attendance "friends see my events"
     }
     events {
         uuid id PK
@@ -202,6 +211,18 @@ erDiagram
         int quantity "1 to 10"
         int total_cents
         varchar status "confirmed or cancelled"
+    }
+    friendships {
+        uuid requester PK, FK
+        uuid addressee PK, FK
+        varchar status "pending, accepted or declined"
+    }
+    event_invites {
+        uuid event_id PK, FK
+        uuid sender PK, FK
+        uuid recipient PK, FK
+        text invite_token "a private event's link when sent"
+        boolean dismissed
     }
     artist {
         uuid artist_id PK
@@ -309,7 +330,7 @@ Results are ordered by start time.
 | `totalCapacity` | 1 – 1,000,000 |
 | `availableTickets` | optional, 0 – `totalCapacity`, default `totalCapacity`. Only used on create: on update, availability follows capacity changes |
 | `priceCents` | 0 – 10,000,000. `0` means free |
-| `category` | one of the five categories above, default `Music` |
+| `category` | one of the categories above, default `Music` |
 | `ticketsTypes` | optional label. Defaults to `FREE`, or `General Admission` when the event has a price |
 | `description` | at most 5,000 characters |
 | `imageUrl` | optional `http(s)` URL |
@@ -379,6 +400,10 @@ curl -s -b jar $API/me/tickets
 | `GET /admin/links` 🔒 moderator | Every shared link, most reported first (404 for anyone else) |
 | `POST /admin/links/keep`, `POST /admin/links/remove` 🔒 moderator | Clear a link's reports, or take it down for good |
 | `POST /event/{id}/invite/reset` 🔒 | Replace a private event's invite link |
+| `POST /event/{id}/invite` 🔒 | Invite a friend to an event you can open |
+| `GET /friends` 🔒 | Invitations, friend requests, where your friends are going, and your friends. `?add=<username>` fills in the add box |
+| `POST /friends/add`, `/friends/accept`, `/friends/decline`, `/friends/remove` 🔒 | Ask someone, answer a request, or end a friendship |
+| `POST /friends/dismiss`, `/friends/sharing` 🔒 | Hide an invitation, or choose whether friends see where you are going |
 | `GET /my/events` 🔒 | Events you organize, with tickets sold |
 | `GET /my/tickets` 🔒 | Your bookings |
 | `POST /tickets/{id}/cancel` 🔒 | Cancel a booking in place |
