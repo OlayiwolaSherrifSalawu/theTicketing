@@ -244,6 +244,10 @@
   .auth { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
   .auth .side { display: flex; flex-direction: column; padding: 20px 18px 48px; }
   .auth .form { width: 100%; max-width: 430px; margin: auto; padding-top: 28px; }
+  .google { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 1px solid #747775; border-radius: 6px; background: #fff; color: #1f1f1f; font: 500 1rem/1.25rem "Google Sans", Roboto, arial, sans-serif; }
+  .google:hover { background: #f2f2f2; }
+  .or { display: flex; align-items: center; gap: 14px; margin: 20px 0; color: var(--color-ink-soft); }
+  .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--color-hairline); }
   .auth h1 { font-size: 2.375rem; }
   .auth .poster { --focus: var(--band-ink); display: none; background: var(--band); color: var(--band-ink); padding: 36px; flex-direction: column; justify-content: flex-end; }
   .auth .poster h2 { font-size: clamp(2.125rem, 4vw, 3.5rem); margin-bottom: 30px; }

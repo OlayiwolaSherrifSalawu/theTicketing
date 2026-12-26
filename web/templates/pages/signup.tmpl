@@ -8,6 +8,7 @@
     <div class="form">
       <h1>Create your account</h1>
       <p class="mt-2 mb-6 text-ink-soft">Already have one? <a href="/login{{if .Next}}?next={{.Next}}{{end}}" class="link">Log in</a></p>
+      {{template "google_button" .}}
       <div id="signup-form-wrapper">{{template "signup_form" .}}</div>
     </div>
   </div>

@@ -14,7 +14,7 @@ import (
 const (
 	queryTimeout    = 3 * time.Second
 	uniqueViolation = "23505"
-	selectUser      = "SELECT id, username, email_address, created_at, password FROM users "
+	selectUser      = "SELECT id, username, email_address, created_at, password, COALESCE(google_id, '') FROM users "
 )
 
 // Users implements accounts.Users.
@@ -30,8 +30,8 @@ var _ accounts.Users = (*Users)(nil)
 func (s *Users) Add(ctx context.Context, u *accounts.User) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	_, err := s.DB.ExecContext(ctx, "INSERT INTO users(id, username, email_address, created_at, password) VALUES ($1, $2, $3, $4, $5)",
-		u.ID, u.UserName, u.EmailAddress, u.CreatedAt, u.PasswordHash)
+	_, err := s.DB.ExecContext(ctx, "INSERT INTO users(id, username, email_address, created_at, password, google_id) VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''))",
+		u.ID, u.UserName, u.EmailAddress, u.CreatedAt, u.PasswordHash, u.GoogleID)
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == uniqueViolation {
 		switch pqErr.Constraint {
@@ -52,10 +52,23 @@ func (s *Users) ByEmail(ctx context.Context, email string) (*accounts.User, erro
 	return s.one(ctx, selectUser+"WHERE lower(email_address) = lower($1)", email)
 }
 
+func (s *Users) ByGoogleID(ctx context.Context, googleID string) (*accounts.User, error) {
+	return s.one(ctx, selectUser+"WHERE google_id = $1", googleID)
+}
+
+func (s *Users) SetGoogleID(ctx context.Context, id, googleID string) error {
+	return s.change(ctx, "UPDATE users SET google_id = $2 WHERE id = $1", id, googleID)
+}
+
 func (s *Users) ChangePassword(ctx context.Context, id, oldHash, newHash string) error {
+	return s.change(ctx, "UPDATE users SET password = $3 WHERE id = $1 AND password = $2", id, oldHash, newHash)
+}
+
+// change runs an update of one account, or returns ErrNotFound.
+func (s *Users) change(ctx context.Context, query string, args ...any) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	res, err := s.DB.ExecContext(ctx, "UPDATE users SET password = $3 WHERE id = $1 AND password = $2", id, oldHash, newHash)
+	res, err := s.DB.ExecContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -100,7 +113,7 @@ func (s *Users) one(ctx context.Context, query, arg string) (*accounts.User, err
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	u := &accounts.User{}
-	err := s.DB.QueryRowContext(ctx, query, arg).Scan(&u.ID, &u.UserName, &u.EmailAddress, &u.CreatedAt, &u.PasswordHash)
+	err := s.DB.QueryRowContext(ctx, query, arg).Scan(&u.ID, &u.UserName, &u.EmailAddress, &u.CreatedAt, &u.PasswordHash, &u.GoogleID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, accounts.ErrNotFound
 	}

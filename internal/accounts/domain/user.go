@@ -33,11 +33,21 @@ type User struct {
 	EmailAddress string
 	CreatedAt    time.Time
 	PasswordHash string
+	GoogleID     string // "" unless they sign in with Google
+}
+
+// HasPassword is false for people who only sign in with Google.
+func (u *User) HasPassword() bool {
+	return u.PasswordHash != NoPassword && u.PasswordHash != LockedPassword
 }
 
 // LockedPassword is a PasswordHash that no password matches, for accounts
 // nobody should be able to log in to.
 const LockedPassword = "!"
+
+// NoPassword is the PasswordHash of someone who signs in with Google and has
+// not chosen a password. No password matches it, but a reset can replace it.
+const NoPassword = "-"
 
 // Users stores accounts. Lookups return ErrNotFound when there is no match,
 // and Add returns ErrEmailTaken or ErrUserNameTaken for duplicates.
@@ -46,6 +56,9 @@ type Users interface {
 	ByID(ctx context.Context, id string) (*User, error)
 	// ByEmail ignores upper and lower case.
 	ByEmail(ctx context.Context, email string) (*User, error)
+	ByGoogleID(ctx context.Context, googleID string) (*User, error)
+	// SetGoogleID connects a Google account, in place of any earlier one.
+	SetGoogleID(ctx context.Context, id, googleID string) error
 	// ChangePassword replaces a password hash, or returns ErrNotFound if it is
 	// no longer oldHash.
 	ChangePassword(ctx context.Context, id, oldHash, newHash string) error
@@ -72,16 +85,28 @@ type SignUp struct {
 // Validated returns the sign-up tidied up, or an *InvalidError for the first
 // problem found.
 func (s SignUp) Validated() (SignUp, error) {
-	s.UserName = strings.TrimSpace(s.UserName)
 	s.EmailAddress = normalEmail(s.EmailAddress)
-
-	if n := utf8.RuneCountInString(s.UserName); n < 3 || n > 50 {
-		return s, &InvalidError{"userName", "Username must be 3–50 characters."}
+	var err error
+	if s.UserName, err = ValidUserName(s.UserName); err != nil {
+		return s, err
 	}
 	if addr, err := mail.ParseAddress(s.EmailAddress); err != nil || addr.Address != s.EmailAddress {
 		return s, &InvalidError{"emailAddress", "Enter a valid email address."}
 	}
 	return s, CheckPassword(s.Password)
+}
+
+// ValidUserName returns the name tidied up, or an *InvalidError.
+func ValidUserName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	return name, checkUserName(name)
+}
+
+func checkUserName(name string) error {
+	if n := utf8.RuneCountInString(name); n < 3 || n > 50 {
+		return &InvalidError{"userName", "Username must be 3–50 characters."}
+	}
+	return nil
 }
 
 // CheckPassword returns an *InvalidError for a password nobody may choose.

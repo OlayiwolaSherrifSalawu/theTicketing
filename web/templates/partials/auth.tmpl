@@ -11,3 +11,11 @@
 {{end}}
 
 {{define "show_button"}}<button type="button" data-show="{{.}}" aria-controls="{{.}}" aria-label="Show password">Show</button>{{end}}
+
+{{/* Follows Google's rules for the button: its own "G", colours and font. */}}
+{{define "google_button"}}
+{{if .Google}}
+<a href="/auth/google{{if .Next}}?next={{.Next}}{{end}}" class="google"><img src="/static/img/google.png" alt="" width="20" height="20" />Continue with Google</a>
+<p class="or">or use your email</p>
+{{end}}
+{{end}}

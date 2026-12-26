@@ -29,6 +29,12 @@ services:
         sync: false
       - key: EmailFrom
         sync: false
+      # Signing in with Google. Set both in the dashboard; without them the
+      # site has no Google button.
+      - key: GoogleClientID
+        sync: false
+      - key: GoogleClientSecret
+        sync: false
       - key: Host
         fromDatabase:
           name: theticketing-db
