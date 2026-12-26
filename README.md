@@ -14,7 +14,7 @@ The backend is a JSON API built on the standard library's `net/http` router and 
 
 ## Features
 
-- **Accounts:** sign up, log in, log out, reset a forgotten password and delete your account. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
+- **Accounts:** sign up with email or Google, log in, log out, reset a forgotten password and delete your account. Passwords are hashed with bcrypt. Sessions use a JWT held in an httpOnly cookie or sent as a Bearer token.
 - **Events:**
   - Anyone can browse events, search by name or location, filter by category and page through results.
   - Logged-in users can publish events.
@@ -103,9 +103,17 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `AdminEmail` | no | – | Email of the account that moderates shared links at `/admin/links`. Sign up with it **before** setting this: emails aren't verified, so whoever holds that account is the moderator |
 | `ContactEmail` | no | – | Address shown publicly on the terms and privacy pages, for questions and requests to delete an account |
 | `BrevoAPIKey`, `EmailFrom` | no | – | A [Brevo](https://www.brevo.com) API key and a sender address verified there, for password reset emails. Without both, the reset pages are off |
-| `SiteURL` | no | `RENDER_EXTERNAL_URL`, then `http://localhost:4000` | The public address that links in emails point to. Set it if you use your own domain |
+| `GoogleClientID`, `GoogleClientSecret` | no | – | An OAuth client for [signing in with Google](#signing-in-with-google). Without both, there is no Google button |
+| `SiteURL` | no | `RENDER_EXTERNAL_URL`, then `http://localhost:4000` | The public address that links in emails, and Google, point back to. Set it if you use your own domain |
 | `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
 | `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
+
+### Signing in with Google
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project and fill in the app's name and contact email. Choose **External** as the audience.
+2. Under **Clients**, create a client of type **Web application**. Add the site's address followed by `/auth/google/callback` as an authorized redirect URI, for example `https://theticketing-nbrg.onrender.com/auth/google/callback` or `http://localhost:4000/auth/google/callback`. It must match `SiteURL` exactly.
+3. Set `GoogleClientID` and `GoogleClientSecret`. Google shows the secret only once.
+4. Under **Audience**, publish the app, so it isn't limited to test users.
 
 ## Deploying to Render
 
@@ -162,6 +170,7 @@ flowchart LR
   ```
   Postgres locks the row. A second buyer waits on the lock and then re-checks the `WHERE` clause against the committed seat count. If no row is updated, a follow-up read decides between *not found*, *started* and *sold out*. A `CHECK (available_tickets BETWEEN 0 AND total_capacity)` constraint backs this up at the schema level.
 - **Ownership checks happen in the query.** Updates and deletes filter on `WHERE id = $1 AND organizer_id = $2`. Only when no row matches does a second query decide between `404` and `403`. A user asking about someone else's *ticket* gets `404`, so ticket IDs can't be probed.
+- **Google accounts are matched by Google's ID, never by email.** The site doesn't verify the addresses people type, so an existing account with the same address might belong to someone else. Connecting Google to it takes its password, once. The sign-in uses the server-side flow with `state`, `nonce` and PKCE, all derived from one secret in an httpOnly cookie.
 - **A new password ends every login.** Login and reset tokens are signed with keys derived from the server's secret and the account's password hash. Changing the password invalidates them all at once, which also makes a reset link work only once, with no table of tokens to keep. Reset links last an hour, and an account can be sent three an hour.
 - **Changing capacity keeps sold seats sold.** An update moves `available_tickets` by the same amount as `total_capacity` changes. It is refused if the new capacity is below the number of seats already sold.
 - **One set of rules for the API and the pages.** The pages and the API call the same `app` actions, so a rule changes in one place.
@@ -188,6 +197,7 @@ erDiagram
         varchar username UK
         text email_address UK
         text password "bcrypt hash"
+        varchar google_id UK "null without Google"
         boolean shares_attendance "friends see my events"
     }
     events {
@@ -286,7 +296,7 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 
 `POST /login` takes `emailAddress` and `password` (the email match ignores case). Wrong credentials return `401` with a message that doesn't say which field was wrong.
 
-`DELETE /me` takes `{ "password": "…" }` and answers `401` if it is wrong. It deletes the account, its bookings (seats at upcoming events go back on sale), the events it organizes with their bookings, and its shared links and reports, in one transaction. Every token for the account stops working. The moderator's account returns `409`, because whoever registered that address next would become the moderator.
+`DELETE /me` takes `{ "password": "…" }` and answers `401` if it is wrong. Members who only sign in with Google have no password, and send `{ "emailAddress": "…" }` instead. It deletes the account, its bookings (seats at upcoming events go back on sale), the events it organizes with their bookings, and its shared links and reports, in one transaction. Every token for the account stops working. The moderator's account returns `409`, because whoever registered that address next would become the moderator.
 
 **User object:** `{ "id", "userName", "emailAddress", "timeStamp" }`. The password hash is never serialized.
 
@@ -383,6 +393,8 @@ curl -s -b jar $API/me/tickets
 | `GET /signup`, `GET /login` | Auth pages. Their forms post to `POST /signup` and `POST /login-form` via htmx. Signing up asks for the password twice and logs you in. `?next=` returns you to the page you came from |
 | `GET`/`POST /forgot-password` | Ask for a password reset link by email. The answer never says whether the address has an account |
 | `GET`/`POST /reset-password` | Choose a new password with a link from the email |
+| `GET /auth/google`, `GET /auth/google/callback` | Go to Google to sign in, and come back |
+| `GET`/`POST /auth/google/finish` | Choose a username, or connect Google to an existing account with its password |
 | `GET /account` 🔒 | Your details, and deleting your account |
 | `POST /account/delete` 🔒 | Delete your account after checking your password, then go to the landing page |
 | `GET /events-partial` | htmx fragment that re-renders the event grid for search, filters and paging |

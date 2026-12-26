@@ -40,9 +40,9 @@ func (a *Application) origin(r *http.Request) string {
 	return "http://" + r.Host
 }
 
-// secretParams must not reach the logs: invite and password reset tokens
-// grant access, and coordinates say where someone is.
-var secretParams = []string{"invite", "token", "lat", "lng", "next"}
+// secretParams must not reach the logs: invite and password reset tokens and
+// what Google sends back grant access, and coordinates say where someone is.
+var secretParams = []string{"invite", "token", "code", "state", "lat", "lng", "next"}
 
 func loggableURI(u *url.URL) string {
 	q := u.Query()

@@ -9,6 +9,23 @@ import (
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 )
 
+func (m memory) ByGoogleID(_ context.Context, googleID string) (*accounts.User, error) {
+	for _, u := range m {
+		if u.GoogleID == googleID {
+			return u, nil
+		}
+	}
+	return nil, accounts.ErrNotFound
+}
+
+func (m memory) SetGoogleID(ctx context.Context, id, googleID string) error {
+	u, err := m.ByID(ctx, id)
+	if err == nil {
+		u.GoogleID = googleID
+	}
+	return err
+}
+
 // memory is a Users that keeps accounts in a map, by email.
 type memory map[string]*accounts.User
 

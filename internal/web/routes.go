@@ -45,6 +45,10 @@ func (a *Application) Routes() http.Handler {
 	mux.HandleFunc("POST /forgot-password", a.resetting(a.ForgotPasswordFormHandler))
 	mux.HandleFunc("GET /reset-password", a.resetting(a.ResetPasswordPageHandler))
 	mux.HandleFunc("POST /reset-password", a.resetting(a.ResetPasswordFormHandler))
+	mux.HandleFunc("GET /auth/google", a.withGoogle(a.GoogleStartHandler))
+	mux.HandleFunc("GET /auth/google/callback", a.withGoogle(a.GoogleCallbackHandler))
+	mux.HandleFunc("GET /auth/google/finish", a.withGoogle(a.GoogleFinishPageHandler))
+	mux.HandleFunc("POST /auth/google/finish", a.withGoogle(a.GoogleFinishFormHandler))
 	mux.Handle("GET /account", auth(a.AccountPageHandler))
 	mux.Handle("POST /account/delete", auth(a.DeleteAccountFormHandler))
 

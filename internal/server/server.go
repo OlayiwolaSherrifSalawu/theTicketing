@@ -25,6 +25,7 @@ import (
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/email"
 	friendsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/app"
 	friendsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/postgres"
+	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/google"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/seed"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketingdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
@@ -54,6 +55,9 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 	}
 	if key, from := os.Getenv("BrevoAPIKey"), os.Getenv("EmailFrom"); key != "" && from != "" {
 		members.Mail = email.NewBrevo(key, from)
+	}
+	if id, secret := os.Getenv("GoogleClientID"), os.Getenv("GoogleClientSecret"); id != "" && secret != "" {
+		members.Google = google.New(id, secret, siteURL())
 	}
 	return &web.Application{
 		Accounts:  members,
@@ -143,7 +147,7 @@ func seedDemo(app *web.Application) {
 	app.InfoLogger.Printf("demo: published %d sample events", n)
 }
 
-// siteURL is the address links in emails point to. It never comes from a
+// siteURL is the address that links in emails, and Google, point back to. It never comes from a
 // request, whose Host header anyone can forge. Render sets
 // RENDER_EXTERNAL_URL by itself.
 func siteURL() string {

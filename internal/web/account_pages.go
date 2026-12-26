@@ -19,7 +19,7 @@ func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	a.render(w, http.StatusOK, "login.tmpl", map[string]any{
 		"Next": next, "CanReset": a.Accounts.CanReset(), "Flash": flashMessages[r.URL.Query().Get("msg")],
-		"Soon": a.soon(r),
+		"Soon": a.soon(r), "Google": a.Accounts.HasGoogle(),
 	})
 }
 
@@ -70,7 +70,7 @@ func (a *Application) SignupPageHandler(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, cmp.Or(next, "/events"), http.StatusSeeOther)
 		return
 	}
-	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{"Next": next, "Soon": a.soon(r)})
+	a.render(w, http.StatusOK, "signup.tmpl", map[string]any{"Next": next, "Soon": a.soon(r), "Google": a.Accounts.HasGoogle()})
 }
 
 // SignupFormHandler creates an account, logs it in and sends the browser on
@@ -146,5 +146,6 @@ func (a *Application) policyPage(w http.ResponseWriter, r *http.Request, page st
 	data := a.pageData(r, "")
 	data["Contact"] = a.ContactEmail
 	data["CanReset"] = a.Accounts.CanReset()
+	data["Google"] = a.Accounts.HasGoogle()
 	a.render(w, http.StatusOK, page, data)
 }

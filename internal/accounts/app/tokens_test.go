@@ -10,6 +10,29 @@ import (
 )
 
 // The bad tokens here use the right key, so each fails only for its own flaw.
+func TestGoogleToken(t *testing.T) {
+	tokens, _ := NewTokens(strings.Repeat("s", MinSecretLen))
+	others, _ := NewTokens(strings.Repeat("o", MinSecretLen))
+	who := accounts.GoogleUser{ID: "1", EmailAddress: "ada@example.com", Name: "Ada"}
+	raw, err := tokens.IssueGoogle(who, "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, next, ok := tokens.ReadGoogle(raw); !ok || got != who || next != "/x" {
+		t.Errorf("read back %+v, %q, %v", got, next, ok)
+	}
+	login, _ := tokens.Issue(&accounts.User{ID: "1"})
+	forged, _ := others.IssueGoogle(who, "")
+	for name, raw := range map[string]string{"login token": login, "another site's": forged, "empty": ""} {
+		if _, _, ok := tokens.ReadGoogle(raw); ok {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if tokens.Verify(raw, &accounts.User{}) {
+		t.Error("works as a login token")
+	}
+}
+
 func TestTokens(t *testing.T) {
 	tokens, err := NewTokens(strings.Repeat("s", MinSecretLen))
 	if err != nil {

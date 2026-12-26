@@ -9,6 +9,7 @@
       <h1>Welcome back</h1>
       <p class="mt-2 mb-6 text-ink-soft">New here? <a href="/signup{{if .Next}}?next={{.Next}}{{end}}" class="link">Create an account</a></p>
       {{template "flash" .}}
+      {{template "google_button" .}}
       <div id="login-form-wrapper">{{template "login_form" .}}</div>
       {{if .CanReset}}<p class="mt-5"><a href="/forgot-password" class="link">Forgot your password?</a></p>{{end}}
     </div>

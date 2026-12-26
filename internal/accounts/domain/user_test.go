@@ -35,6 +35,14 @@ func TestSignUpValidated(t *testing.T) {
 	}
 }
 
+func TestSuggestedUserName(t *testing.T) {
+	for name, want := range map[string]string{"Ada": "ada", "Ada Obi-Eze": "adaobieze", "Adébáyò": "adébáyò", "Al": "", "": "", strings.Repeat("x", 51): ""} {
+		if got := (GoogleUser{Name: name, EmailAddress: "private@example.com"}).SuggestedUserName(); got != want {
+			t.Errorf("%q suggests %q, want %q", name, got, want)
+		}
+	}
+}
+
 func TestModerator(t *testing.T) {
 	if none := NewModerator(" "); none.Is(&User{}) || none.Is(nil) {
 		t.Error("with no email set, nobody is the moderator")

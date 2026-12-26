@@ -15,6 +15,8 @@
     <dd class="mb-3 min-w-0 font-semibold break-words text-ink sm:mb-0">{{.UserName}}</dd>
     <dt class="text-ink-soft">Email</dt>
     <dd class="mb-3 min-w-0 font-semibold break-words text-ink sm:mb-0">{{.EmailAddress}}</dd>
+    <dt class="text-ink-soft">You log in with</dt>
+    <dd class="mb-3 min-w-0 font-semibold text-ink sm:mb-0">{{if not .GoogleID}}Your password{{else if .HasPassword}}Google or your password{{else}}Google{{end}}</dd>
     <dt class="text-ink-soft">Joined</dt>
     <dd class="font-semibold text-ink"><time datetime="{{isoTime .CreatedAt}}" data-local="date">{{dateLabel .CreatedAt}}</time></dd>
   </dl>
@@ -40,11 +42,16 @@
 
 {{define "delete_account_form"}}
 <form hx-post="/account/delete" hx-ext="json-enc" hx-target="#delete-account-wrapper" hx-swap="innerHTML" hx-disabled-elt="find button[type=submit]">
+  {{if .User.HasPassword}}
   <label for="delete-password" class="label">Enter your password to confirm</label>
   <div class="pw sm:max-w-xs">
     <input id="delete-password" name="password" type="password" required autocomplete="current-password" class="field"{{if .Error}} aria-invalid="true" aria-describedby="delete-error" autofocus{{end}} />
     {{template "show_button" "delete-password"}}
   </div>
+  {{else}}
+  <label for="delete-email" class="label">Enter your email address to confirm</label>
+  <input id="delete-email" name="emailAddress" type="email" required autocomplete="off" class="field sm:max-w-xs"{{if .Error}} aria-invalid="true" aria-describedby="delete-error" autofocus{{end}} />
+  {{end}}
   <div id="delete-error" role="alert">{{template "field_error" .Error}}</div>
   <button type="submit" class="btn danger mt-4">Delete my account</button>
 </form>
