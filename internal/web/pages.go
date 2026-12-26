@@ -35,12 +35,20 @@ var flashMessages = map[string]string{
 // the active nav item, the footer year and an optional flash message.
 func (a *Application) pageData(r *http.Request, active string) map[string]any {
 	user := a.currentUser(r)
+	waiting := 0
+	if user != nil {
+		var err error
+		if waiting, err = a.Friends.Waiting(r.Context(), user.ID); err != nil {
+			a.logError(err) // the page is still worth showing without the number
+		}
+	}
 	return map[string]any{
-		"User":   user,
-		"Admin":  a.Accounts.IsModerator(user),
-		"Active": active,
-		"Year":   time.Now().Year(),
-		"Flash":  flashMessages[r.URL.Query().Get("msg")],
+		"User":    user,
+		"Waiting": waiting, // friend requests and invitations to answer
+		"Admin":   a.Accounts.IsModerator(user),
+		"Active":  active,
+		"Year":    time.Now().Year(),
+		"Flash":   flashMessages[r.URL.Query().Get("msg")],
 	}
 }
 

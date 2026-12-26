@@ -23,6 +23,8 @@ import (
 	discoverydb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/sites"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/email"
+	friendsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/app"
+	friendsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/seed"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketingdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
@@ -63,6 +65,7 @@ func New(db *sql.DB, jwtSecret string) (*web.Application, error) {
 			Pages:    sites.NewLinkReader(),
 			Log:      infoLog,
 		},
+		Friends:       &friendsapp.Service{Store: &friendsdb.Store{DB: db}},
 		Templates:     templates,
 		PingDB:        db.PingContext,
 		InfoLogger:    infoLog,

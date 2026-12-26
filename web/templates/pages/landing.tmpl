@@ -39,7 +39,7 @@
         <li id="e-{{.ID}}" data-theme="{{theme .Category}}"{{if eq $i 0}} class="on"{{end}}>
           <a href="/event/{{.ID}}">
             <span class="d"><b><time datetime="{{isoTime .StartTime}}" data-local="day">{{.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .StartTime}}" data-local="month">{{.StartTime.UTC.Format "January"}}</time></span>
-            <div class="min-w-0"><h2 class="break-words">{{.Name}}</h2><span class="s"><time datetime="{{isoTime .StartTime}}" data-local="weekday">{{.StartTime.UTC.Format "Monday"}}</time> <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</span></div>
+            <div class="min-w-0"><h2 class="break-words">{{.Name}}</h2><span class="s"><time datetime="{{isoTime .StartTime}}" data-local="weekday">{{.StartTime.UTC.Format "Monday"}}</time> <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</span>{{with .Friends}}<p class="with">{{.}}</p>{{end}}</div>
             <span class="p">{{.PriceLabel}}{{if .Status}}<small>{{.Status}}</small>{{end}}</span>
           </a>
           <template>{{template "pick" .}}</template>
@@ -77,6 +77,7 @@
 <div class="in">
   <h2 class="break-words">{{.Name}}</h2>
   <p><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time>, <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time><br />{{.Location}}</p>
+  {{with .Friends}}<p class="with mt-2">{{.}}</p>{{end}}
   {{if .Description}}<p class="mt-3 line-clamp-4">{{.Description}}</p>{{end}}
   <a href="/event/{{.ID}}" class="btn" data-photo-link>{{if .SoldOut}}Sold out, see the event{{else if eq .PriceLabel "Free"}}Reserve your spot{{else}}Get tickets, {{.PriceLabel}}{{end}}</a>
 </div>

@@ -22,13 +22,22 @@ func inviteQuery(r *http.Request, e *ticketing.Event) string {
 	return "?" + url.Values{"invite": {e.InviteToken}}.Encode()
 }
 
-// inviteURL is the absolute link an organizer shares.
-func (a *Application) inviteURL(r *http.Request, e *ticketing.Event) string {
-	scheme := "http"
-	if r.TLS != nil || a.SecureCookies {
-		scheme = "https"
+// shareURL is the absolute link to an event. For a private one it carries the
+// invite token, so only give it to someone the event is open to.
+func (a *Application) shareURL(r *http.Request, e *ticketing.Event) string {
+	link := a.origin(r) + "/event/" + e.Id
+	if e.IsPrivate() {
+		link += "?" + url.Values{"invite": {e.InviteToken}}.Encode()
 	}
-	return scheme + "://" + r.Host + "/event/" + e.Id + "?" + url.Values{"invite": {e.InviteToken}}.Encode()
+	return link
+}
+
+// origin is the site's address as the visitor sees it.
+func (a *Application) origin(r *http.Request) string {
+	if r.TLS != nil || a.SecureCookies {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
 }
 
 // secretParams must not reach the logs: invite and password reset tokens

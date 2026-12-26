@@ -25,7 +25,7 @@
     {{if .Admin}}
     <p class="mt-1 text-ink-soft">This account reviews reported links, so it can't be deleted. Name another moderator in the site's settings first.</p>
     {{else}}
-    <p class="mt-1 text-ink-soft">This deletes your account, your bookings, the events you organize, and the links and reports you sent. Seats you booked go back on sale. It can't be undone.</p>
+    <p class="mt-1 text-ink-soft">This deletes your account, your bookings, the events you organize, your friends and invitations, and the links and reports you sent. Seats you booked go back on sale. It can't be undone.</p>
     {{if .Upcoming}}
     <p class="mt-3 font-semibold text-ink">You have {{.Upcoming}} upcoming {{if eq .Upcoming 1}}event{{else}}events{{end}}{{if .Sold}} with {{.Sold}} {{if eq .Sold 1}}ticket{{else}}tickets{{end}} booked. Those bookings will be deleted, and we don't notify the people who made them.{{else}}.{{end}}</p>
     {{end}}

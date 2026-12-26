@@ -32,6 +32,7 @@ func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cards := buildEventCards(events)
+	a.addFriends(r, cards)
 	data := a.pageData(r, "")
 	data["Events"] = cards
 	data["Days"] = calendar(cards, time.Now())
@@ -147,8 +148,10 @@ func (a *Application) browseData(r *http.Request) (map[string]any, error) {
 		q.Set("page", strconv.Itoa(page+1))
 		nextURL = "/events-partial?" + q.Encode()
 	}
+	cards := buildEventCards(events)
+	a.addFriends(r, cards)
 	return map[string]any{
-		"Events":   buildEventCards(events),
+		"Events":   cards,
 		"Page":     page,
 		"NextURL":  nextURL,
 		"Filtered": filter.Name != "" || filter.Location != "" || filter.Category != "",

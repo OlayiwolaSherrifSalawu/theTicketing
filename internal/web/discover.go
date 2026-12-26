@@ -160,7 +160,9 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 	mine = slices.DeleteFunc(mine, func(e *ticketing.Event) bool {
 		return (free != nil && *free != (e.PriceCents == 0)) || (!to.IsZero() && !e.StartTime.Before(to)) || e.StartTime.Before(from)
 	})
-	data["Own"] = buildEventCards(mine[:min(len(mine), maxOwnEvents)])
+	own := buildEventCards(mine[:min(len(mine), maxOwnEvents)])
+	a.addFriends(r, own)
+	data["Own"] = own
 	data["Found"] = cards
 	data["Status"] = status
 	data["PollURL"] = "/discover?" + r.URL.Query().Encode()
