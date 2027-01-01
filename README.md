@@ -96,7 +96,8 @@ Settings come from environment variables. If a `config.env` file exists in the w
 
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
-| `Host`, `Port`, `User`, `Password`, `Database` | yes | – | PostgreSQL connection |
+| `DatabaseURL` | no | – | Connection string of a hosted PostgreSQL such as [Neon](https://neon.com), used in place of the settings below. It must be the direct connection, not the pooled one, because migrations need a session. The server's certificate is always checked unless the string sets another `sslmode` than `require` |
+| `Host`, `Port`, `User`, `Password`, `Database` | unless `DatabaseURL` is set | – | PostgreSQL connection |
 | `SSLMode` | no | `prefer` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full` |
 | `JWT` | yes | – | HS256 signing key of **at least 32 bytes**. The server won't start without it |
 | `CookieSecure` | no | `true` | Set to `false` only if a browser rejects Secure cookies on plain-http localhost |
@@ -129,7 +130,10 @@ Pushes to `main` redeploy automatically.
 - **Password reset emails need two settings.** Create a free Brevo account, verify a sender address, and add `BrevoAPIKey` and `EmailFrom` in the service's Environment tab. The site uses Brevo's web API because free Render services can't reach SMTP ports. If Brevo's "Block unknown IP addresses" setting is on, it refuses the site's requests.
 - **Free-plan limits:**
   - Free web services sleep after a period without traffic, so the first request after that takes a while.
-  - Free databases expire after a fixed period. Check Render's current plan limits, and move to a paid database plan to keep the data.
+  - Free Render databases [expire after 30 days](https://render.com/docs/free) and are deleted two weeks later. To keep the data, upgrade, or move it to another host:
+    1. Create an empty database there, and suspend the web service so nothing changes during the copy.
+    2. Allow your own IP address under the Render database's inbound rules, and run `bash scripts/copy-database.sh`. It needs Docker. It asks for both connection strings, keeps a backup file, and compares the row counts.
+    3. Set `DatabaseURL` in the service's Environment tab and resume it. Removing the variable goes back to the old database.
 
 The `Dockerfile` has two targets. The default is a small production image: a static binary on distroless, running as a non-root user. `docker compose` uses the `dev` target, which runs live reload with `air`.
 

@@ -35,6 +35,10 @@ services:
         sync: false
       - key: GoogleClientSecret
         sync: false
+      # A database outside Render, such as Neon: its direct connection string.
+      # Set it in the dashboard. While it is set, the five below are ignored.
+      - key: DatabaseURL
+        sync: false
       - key: Host
         fromDatabase:
           name: theticketing-db
