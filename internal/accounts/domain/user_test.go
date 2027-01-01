@@ -11,10 +11,10 @@ func TestSignUpValidated(t *testing.T) {
 		in    SignUp
 		field string
 	}{
-		{SignUp{"ola", "Ola@Example.com ", "password1"}, ""},
-		{SignUp{"ol", "ola@example.com", "password1"}, "userName"},
-		{SignUp{"ola", "not-an-email", "password1"}, "emailAddress"},
-		{SignUp{"ola", "Ola <ola@example.com>", "password1"}, "emailAddress"},
+		{SignUp{"ola", "Ola@Example.com ", "plum-kettle-42"}, ""},
+		{SignUp{"ol", "ola@example.com", "plum-kettle-42"}, "userName"},
+		{SignUp{"ola", "not-an-email", "plum-kettle-42"}, "emailAddress"},
+		{SignUp{"ola", "Ola <ola@example.com>", "plum-kettle-42"}, "emailAddress"},
 		{SignUp{"ola", "ola@example.com", "short"}, "password"},
 		{SignUp{"ola", "ola@example.com", strings.Repeat("x", 73)}, "password"},
 	}
@@ -29,9 +29,34 @@ func TestSignUpValidated(t *testing.T) {
 			t.Errorf("%+v: field = %q, want %q", tt.in, got, tt.field)
 		}
 	}
-	s, err := SignUp{" ola ", "  Ola@Example.com ", "password1"}.Validated()
+	s, err := SignUp{" ola ", "  Ola@Example.com ", "plum-kettle-42"}.Validated()
 	if err != nil || s.EmailAddress != "ola@example.com" || s.UserName != "ola" {
 		t.Errorf("not tidied up: %+v, %v", s, err)
+	}
+}
+
+func TestCheckPassword(t *testing.T) {
+	about := []string{"olayiwola", "sherrif.salawu@example.com"}
+	for _, weak := range []string{
+		"", "short", "ninechars", "password123", "Password123!", "P@ssw0rd2027", "passwordpassword", "1234567890", "0987654321",
+		"qwertyuiop", "qwerty12345", "aaaaaaaaaaaa", "abcabcabcabc", "Lagos2027!", "iloveyou123", "jesus12345",
+		"Olayiwola1!", "0l@yiwola123", "salawu12345", "1q2w3e4r5t", "welcome2027", strings.Repeat("xkcd-plum-", 8),
+	} {
+		var invalid *InvalidError
+		if err := CheckPassword(weak, about...); !errors.As(err, &invalid) || invalid.Field != "password" {
+			t.Errorf("%q is allowed", weak)
+		}
+	}
+	for _, good := range []string{
+		"plum-kettle-42", "amber ladder seven", "correct-horse", "correcthorsebatterystaple", "mysecretdog-in-kano", "vT9#kq2!Lw", "ọ̀nà-ilé-ẹ̀kọ́-wa",
+	} {
+		if err := CheckPassword(good, about...); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
+	}
+	// What is easy to guess depends on whose account it is.
+	if CheckPassword("adaobieze2027") != nil || CheckPassword("adaobieze2027", "adaobieze") == nil {
+		t.Error("the username isn't taken into account")
 	}
 }
 

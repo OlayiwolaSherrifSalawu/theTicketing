@@ -9,13 +9,14 @@
     <div class="w">
       {{template "flash" .}}
       <h1>Pick a day. See what's on.</h1>
-      <form action="/events" class="seek">
-        <input type="search" name="eventName" aria-label="Event name" placeholder="Event name" class="field" />
-        <input type="search" name="location" aria-label="City or area" placeholder="City or area" class="field" />
+      <form action="/discover" class="seek">
+        <input type="hidden" name="km" value="{{.Radius}}" />
+        <input type="search" name="q" aria-label="Event name" placeholder="Event name" class="field" />
+        <input type="search" name="place" aria-label="City or area" placeholder="{{.Place}}" class="field" />
         <button type="submit" class="btn">Search</button>
       </form>
       <nav class="cats" aria-label="Categories">
-        {{range .Categories}}<a href="/events?category={{.}}">{{.}}</a>{{end}}
+        {{range .Categories}}<a href="/discover?category={{.}}&amp;km={{$.Radius}}">{{.}}</a>{{end}}
       </nav>
 
       <ol class="days" aria-label="The next few weeks">
@@ -28,6 +29,12 @@
   </section>
 
   {{if .Events}}
+  <section class="w pt-7">
+    {{if .Samples}}<h2 class="text-2xl">Sample events</h2>
+    <p class="mt-1 text-ink-soft">We made these up to show how theTicketing works. None of them is really happening. <a href="/discover" class="link">Look for real ones</a></p>
+    {{else}}<h2 class="text-2xl">Coming up in {{.Place}}</h2>
+    <p class="mt-1 text-ink-soft">Events published here, and listings from Eventbrite and Luma. <a href="/discover" class="link">Look somewhere else</a></p>{{end}}
+  </section>
   <section class="w plan">
     <!-- Shows the event picked in the strip or pointed at in the list. The
          script fills it from the <template> in that event's row. -->
@@ -36,17 +43,17 @@
     <div>
       <ol class="agenda" id="agenda">
         {{range $i, $e := .Events}}
-        <li id="e-{{.ID}}" data-theme="{{theme .Category}}"{{if eq $i 0}} class="on"{{end}}>
-          <a href="/event/{{.ID}}">
-            <span class="d"><b><time datetime="{{isoTime .StartTime}}" data-local="day">{{.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .StartTime}}" data-local="month">{{.StartTime.UTC.Format "January"}}</time></span>
-            <div class="min-w-0"><h2 class="break-words">{{.Name}}</h2><span class="s"><time datetime="{{isoTime .StartTime}}" data-local="weekday">{{.StartTime.UTC.Format "Monday"}}</time> <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>, {{.Location}}</span>{{with .Friends}}<p class="with">{{.}}</p>{{end}}</div>
-            <span class="p">{{.PriceLabel}}{{if .Status}}<small>{{.Status}}</small>{{end}}</span>
+        <li id="e-{{.ID}}" data-theme="{{theme .Category}}"{{with .Day}} data-day="{{.}}"{{end}}{{if eq $i 0}} class="on"{{end}}>
+          <a href="{{.URL}}"{{if .Source}} target="_blank" rel="noopener noreferrer"{{end}}>
+            <span class="d"><b>{{template "poster_part" (part .Poster "day" "2")}}</b>{{template "poster_part" (part .Poster "month" "January")}}</span>
+            <div class="min-w-0"><h3 class="break-words">{{.Name}}</h3><span class="s">{{template "poster_part" (part .Poster "weekday" "Monday")}}{{if .Poster.Local}} <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>{{end}}, {{.Location}}</span>{{with .Friends}}<p class="with">{{.}}</p>{{end}}</div>
+            <span class="p">{{.PriceLabel}}{{if .Status}}<small>{{.Status}}</small>{{end}}{{with .Source}}<small>{{.}} ↗</small>{{end}}</span>
           </a>
           <template>{{template "pick" .}}</template>
         </li>
         {{end}}
       </ol>
-      <p class="mt-6"><a href="/events" class="link">All events</a><a href="/discover" class="link ml-6">What's on near you</a></p>
+      <p class="mt-6"><a href="/events" class="link">Events you can book here</a><a href="/discover" class="link ml-6">What's on near you</a></p>
     </div>
   </section>
   {{else}}
@@ -73,12 +80,14 @@
 {{end}}
 
 {{define "pick"}}
-{{if .ImageURL}}<img src="{{.ImageURL}}" alt="" />{{end}}
+{{if .ImageURL}}<img src="{{.ImageURL}}" alt=""{{if .Source}} referrerpolicy="no-referrer"{{end}} />{{end}}
 <div class="in">
+  {{if .Sample}}<p class="mb-2"><span class="tag">Sample event</span></p>{{end}}
   <h2 class="break-words">{{.Name}}</h2>
-  <p><time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time>, <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time><br />{{.Location}}</p>
+  <p>{{if .Poster.Local}}<time datetime="{{isoTime .StartTime}}" data-local="date">{{dateLabel .StartTime}}</time>, <time datetime="{{isoTime .StartTime}}" data-local="time">{{timeLabel .StartTime}}</time>{{else}}{{.Poster.At.Format "Mon, Jan 2, 2006"}}{{end}}<br />{{.Location}}</p>
   {{with .Friends}}<p class="with mt-2">{{.}}</p>{{end}}
   {{if .Description}}<p class="mt-3 line-clamp-4">{{.Description}}</p>{{end}}
-  <a href="/event/{{.ID}}" class="btn" data-photo-link>{{if .SoldOut}}Sold out, see the event{{else if eq .PriceLabel "Free"}}Reserve your spot{{else}}Get tickets, {{.PriceLabel}}{{end}}</a>
+  {{if .Source}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="btn">See it on {{.Source}} ↗</a>
+  {{else}}<a href="{{.URL}}" class="btn" data-photo-link>{{if .Sample}}See the sample{{else if .SoldOut}}Sold out, see the event{{else if eq .PriceLabel "Free"}}Reserve your spot{{else}}Get tickets, {{.PriceLabel}}{{end}}</a>{{end}}
 </div>
 {{end}}

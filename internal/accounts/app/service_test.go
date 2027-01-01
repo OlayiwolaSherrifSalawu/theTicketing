@@ -77,7 +77,7 @@ func TestDelete(t *testing.T) {
 	s := &Service{Users: users, Moderator: accounts.NewModerator("boss@example.com")}
 	ctx := context.Background()
 	open := func(name string) string {
-		u, err := s.SignUp(ctx, accounts.SignUp{UserName: name, EmailAddress: name + "@example.com", Password: "password1"})
+		u, err := s.SignUp(ctx, accounts.SignUp{UserName: name, EmailAddress: name + "@example.com", Password: "plum-kettle-42"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,11 +89,11 @@ func TestDelete(t *testing.T) {
 		want              error
 		left              int
 	}{
-		{"wrong password", ada, "password2", accounts.ErrBadCredentials, 2},
+		{"wrong password", ada, "amber-ladder-7", accounts.ErrBadCredentials, 2},
 		{"no password", ada, "", accounts.ErrBadCredentials, 2},
-		{"moderator", boss, "password1", accounts.ErrIsModerator, 2},
-		{"member", ada, "password1", nil, 1},
-		{"member again", ada, "password1", accounts.ErrNotFound, 1},
+		{"moderator", boss, "plum-kettle-42", accounts.ErrIsModerator, 2},
+		{"member", ada, "plum-kettle-42", nil, 1},
+		{"member again", ada, "plum-kettle-42", accounts.ErrNotFound, 1},
 	} {
 		if err := s.Delete(ctx, tt.id, tt.password); !errors.Is(err, tt.want) || len(users) != tt.left {
 			t.Errorf("%s: %v with %d accounts left, want %v with %d", tt.who, err, len(users), tt.want, tt.left)
@@ -114,7 +114,7 @@ func TestSignUpAndLogIn(t *testing.T) {
 	if _, err := s.SignUp(ctx, accounts.SignUp{UserName: "ada"}); !errors.As(err, &invalid) || len(users) != 0 {
 		t.Errorf("invalid sign-up: %v, %d stored", err, len(users))
 	}
-	in := accounts.SignUp{UserName: "ada", EmailAddress: "Ada@Example.com", Password: "password1"}
+	in := accounts.SignUp{UserName: "ada", EmailAddress: "Ada@Example.com", Password: "plum-kettle-42"}
 	u, err := s.SignUp(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestSignUpAndLogIn(t *testing.T) {
 		t.Errorf("same email again: %v", err)
 	}
 
-	token, err := s.LogIn(ctx, " ADA@example.com ", "password1")
+	token, err := s.LogIn(ctx, " ADA@example.com ", "plum-kettle-42")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,8 +136,8 @@ func TestSignUpAndLogIn(t *testing.T) {
 
 	users["locked@example.com"] = &accounts.User{ID: "x", EmailAddress: "locked@example.com", PasswordHash: accounts.LockedPassword}
 	for _, bad := range [][2]string{
-		{"ada@example.com", "password2"},
-		{"nobody@example.com", "password1"},
+		{"ada@example.com", "amber-ladder-7"},
+		{"nobody@example.com", "plum-kettle-42"},
 		{"locked@example.com", accounts.LockedPassword},
 	} {
 		if _, err := s.LogIn(ctx, bad[0], bad[1]); !errors.Is(err, accounts.ErrBadCredentials) {

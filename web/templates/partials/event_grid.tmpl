@@ -21,7 +21,7 @@
 {{end}}
 
 {{define "event_card"}}
-<a href="/event/{{.ID}}" class="card" data-theme="{{theme .Category}}" data-photo-link>
+<a href="{{.URL}}" class="card" data-theme="{{theme .Category}}" data-photo-link>
   <div class="pic">
     {{if .ImageURL}}
     <img src="{{.ImageURL}}" alt="" loading="lazy" />

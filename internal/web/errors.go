@@ -73,6 +73,8 @@ func clientFault(err error) (int, *apiError, bool) {
 		return fault(http.StatusConflict, "quantity", "Not enough tickets left.")
 	case errors.Is(err, ticketing.ErrEventStarted):
 		return fault(http.StatusUnprocessableEntity, "", "This event has already started.")
+	case errors.Is(err, ticketing.ErrSample):
+		return fault(http.StatusUnprocessableEntity, "", "This is a sample event, so it can't be booked.")
 	case errors.Is(err, ticketing.ErrCapacityTooLow):
 		return fault(http.StatusConflict, "totalCapacity", "Capacity can't be lower than the tickets already sold.")
 	case errors.Is(err, ticketing.ErrAlreadyCancelled):

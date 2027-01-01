@@ -1,11 +1,15 @@
 {{define "booking_panel"}}
 <div id="booking-panel" class="book">
   <p class="price">{{price .Event.PriceCents}}</p>
-  <p class="text-ink-soft">{{.Event.TicketsTypes}}, {{.Status}}</p>
+  <p class="text-ink-soft">{{.Event.TicketsTypes}}{{if not .Event.Sample}}, {{.Status}}{{end}}</p>
+  {{if and .Event.PriceCents (not .Event.Sample)}}<p class="mt-2 text-sm text-ink-soft">You pay the organizer. theTicketing only holds your seats and doesn't take payments.</p>{{end}}
 
   {{if .Error}}<div role="alert" class="notice bad mt-4">{{.Error}}</div>{{end}}
 
-  {{if .IsOwner}}
+  {{if .Event.Sample}}
+    <p class="mt-5 mb-4">This is a sample, so it can't be booked.</p>
+    <a href="/discover" class="btn">See real events</a>
+  {{else if .IsOwner}}
     <p class="mt-5 mb-4">You're the organizer. {{.Sold}} of {{.Event.TotalCapacity}} tickets sold.</p>
     <a href="/event/{{.Event.Id}}/edit" class="btn">Edit event</a>
   {{else if .Started}}
@@ -27,7 +31,7 @@
       </div>
       <div class="row total"><span>Total</span><span id="booking-total" aria-live="polite">{{.Total}}</span></div>
       <button type="submit" class="btn">{{if .Event.PriceCents}}Get tickets{{else}}Reserve your spot{{end}}</button>
-      <p class="mt-3 text-sm text-ink-soft">Nothing is added to this price. Up to {{.MaxQty}} per booking, and you can cancel any time before the event starts.</p>
+      <p class="mt-3 text-sm text-ink-soft">Up to {{.MaxQty}} per booking, and you can cancel any time before the event starts.</p>
     </form>
   {{end}}
 </div>

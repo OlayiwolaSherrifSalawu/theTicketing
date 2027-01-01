@@ -11,6 +11,7 @@ import (
 	_ "time/tzdata" // so form timezones resolve even on hosts without zoneinfo
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
@@ -78,7 +79,12 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	data := a.pageData(r, "")
 	data["Event"] = event
 	data["Theme"] = event.Category
-	data["Card"] = buildEventCard(event)
+	card := buildEventCard(event)
+	data["Card"] = card
+	if !event.IsPrivate() {
+		data["Summary"] = summary(event)
+		data["Picture"] = card.ImageURL
+	}
 	user := data["User"].(*accounts.User)
 	data["Booking"] = newBookingPanel(event, user, 1, "", inviteQuery(r, event))
 	data["IsOwner"] = isOwner(event, user)
@@ -89,6 +95,15 @@ func (a *Application) EventPageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	data["Friends"] = circle
 	a.render(w, http.StatusOK, "event.tmpl", data)
+}
+
+// summary describes an event in previews of links to it.
+func summary(e *ticketing.Event) string {
+	s := e.StartTime.UTC().Format("Mon, Jan 2, 2006") + ", " + e.Location + "."
+	if e.Sample {
+		s = "A sample event on theTicketing. It isn't really happening."
+	}
+	return discovery.CleanText(s+" "+e.Description, 200)
 }
 
 func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +137,8 @@ func (a *Application) BookPageHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		a.renderBookingPanel(w, r, status, event, qty, msg)
+	case errors.Is(err, ticketing.ErrSample):
+		a.renderBookingPanel(w, r, http.StatusUnprocessableEntity, event, 1, "")
 	case errors.Is(err, ticketing.ErrNotFound):
 		a.notFound(w, r)
 	default:

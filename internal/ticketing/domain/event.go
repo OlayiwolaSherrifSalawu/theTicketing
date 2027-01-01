@@ -46,6 +46,8 @@ type Event struct {
 	StreamURL        string
 	// InviteToken unlocks a private event. Only its organizer may be shown it.
 	InviteToken string
+	// Sample events are made up, to show what the site does. Nobody can book them.
+	Sample bool
 }
 
 // Viewer is whoever is looking at an event. UserID is empty for guests, and
@@ -90,6 +92,7 @@ type Filter struct {
 	Location string
 	Category string
 	Upcoming bool
+	Real     bool // leave sample events out
 	Limit    int
 	Offset   int
 }
@@ -101,7 +104,8 @@ type Events interface {
 	// Add saves a new event and fills in its ID, visibility and invite token.
 	Add(ctx context.Context, e *Event) error
 	ByID(ctx context.Context, id string) (*Event, error)
-	// List returns public events only, soonest first.
+	// List returns public events only, soonest first, with sample events
+	// after all the real ones.
 	List(ctx context.Context, f Filter) ([]*Event, error)
 	ByOrganizer(ctx context.Context, organizerID string) ([]*Event, error)
 	// Update overwrites the editable fields. Seats already sold stay sold, so

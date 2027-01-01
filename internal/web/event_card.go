@@ -15,11 +15,14 @@ const fewLeft = 15
 // EventCard is what lists of events show for each one.
 type EventCard struct {
 	ID          string
+	URL         string // its page: ours, or the listing's on another site
+	Source      string // the other site's name; empty for our own events
+	Sample      bool
 	Name        string
 	Location    string
 	StartTime   time.Time
 	Description string
-	Status      string // "Sold out" or "7 left"; empty when there are plenty
+	Status      string // "Sold out", "7 left" or "Sample event"; empty when there are plenty
 	SoldOut     bool
 	Friends     string // "ada is going", for a visitor with friends
 	Category    string
@@ -31,6 +34,8 @@ type EventCard struct {
 func buildEventCard(e *ticketing.Event) EventCard {
 	status := ""
 	switch {
+	case e.Sample:
+		status = "Sample event"
 	case e.SoldOut():
 		status = "Sold out"
 	case e.AvailableTickets <= fewLeft:
@@ -39,6 +44,8 @@ func buildEventCard(e *ticketing.Event) EventCard {
 
 	return EventCard{
 		ID:          e.Id,
+		URL:         "/event/" + e.Id,
+		Sample:      e.Sample,
 		Name:        e.EventName,
 		Location:    e.Location,
 		StartTime:   e.StartTime,
@@ -50,6 +57,15 @@ func buildEventCard(e *ticketing.Event) EventCard {
 		ImageURL:    cmp.Or(e.ImageURL, web.Photo(e.Category, e.Id)),
 		Poster:      web.Poster{At: e.StartTime.UTC(), Local: true},
 	}
+}
+
+// Day is the event's date where it takes place, or "" for one with a start
+// time, which the page shows in the visitor's own timezone instead.
+func (c EventCard) Day() string {
+	if c.Poster.Local || c.Poster.At.IsZero() {
+		return ""
+	}
+	return c.Poster.At.Format(time.DateOnly)
 }
 
 func buildEventCards(events []*ticketing.Event) []EventCard {

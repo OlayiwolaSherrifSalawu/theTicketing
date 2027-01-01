@@ -54,7 +54,8 @@
     var dayKey = function (d) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
     var byDay = {};
     rows.forEach(function (row) {
-      row.day = dayKey(new Date($("time", row).getAttribute("datetime")));
+      // Listings without a start time give the day itself: data-day.
+      row.day = dayKey(new Date(row.dataset.day ? row.dataset.day + "T12:00" : $("time", row).getAttribute("datetime")));
       (byDay[row.day] = byDay[row.day] || []).push(row);
     });
     days.forEach(function (li, i) {
@@ -71,7 +72,7 @@
       if (events) {
         cell.href = "#" + events[0].id;
         cell.setAttribute("aria-label", localDate(d, "weekday") + " " + d.getDate() + " " + localDate(d, "month") + ": " +
-          $("h2", events[0]).textContent + (events.length > 1 ? " and " + (events.length - 1) + " more" : ""));
+          $("h3", events[0]).textContent + (events.length > 1 ? " and " + (events.length - 1) + " more" : ""));
       }
       li.replaceChildren(cell);
     });
@@ -101,7 +102,7 @@
       e.preventDefault();
       var row = byDay[a.parentNode.day][0];
       select(row);
-      $("#picked").textContent = "Showing " + $("h2", row).textContent;
+      $("#picked").textContent = "Showing " + $("h3", row).textContent;
       pick.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
     // A short wait, so crossing the list with the mouse doesn't flash colours.
@@ -158,9 +159,9 @@
   // Reports whether both passwords will do. While they are still being typed
   // it says what's missing without calling it a mistake; once done, it does.
   function checkPasswords(done) {
-    var a = $("#password").value, b = $("#confirmPassword").value, short = 8 - Array.from(a).length;
-    if (short <= 0) hint("password", "✓ Long enough", "ok");
-    else hint("password", a ? short + " more " + (short === 1 ? "character" : "characters") + " needed" : "Use at least 8 characters", done ? "bad" : "");
+    var a = $("#password").value, b = $("#confirmPassword").value, short = 10 - Array.from(a).length;
+    if (short <= 0) hint("password", "Long enough. Avoid names and common words.", "");
+    else hint("password", a ? short + " more " + (short === 1 ? "character" : "characters") + " needed" : "At least 10 characters. Three or four unrelated words work well.", done ? "bad" : "");
     if (!b) hint("confirmPassword", done ? "Type your password again" : "", done ? "bad" : "");
     else if (a === b) hint("confirmPassword", "✓ Passwords match", "ok");
     else if (a.startsWith(b) && !done) hint("confirmPassword", "Keep typing");

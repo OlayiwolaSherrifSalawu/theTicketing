@@ -39,7 +39,7 @@ func (noUsers) ByID(context.Context, string) (*accounts.User, error) {
 func TestAccountFormsDuringOutage(t *testing.T) {
 	app := newTestApp(t)
 	router := app.Routes()
-	const body = `{"emailAddress":"ada@example.com","userName":"ada","password":"password1","confirmPassword":"password1"}`
+	const body = `{"emailAddress":"ada@example.com","userName":"ada","password":"plum-kettle-42","confirmPassword":"plum-kettle-42"}`
 	post := func(path string) (*httptest.ResponseRecorder, string) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
@@ -96,9 +96,9 @@ func TestSignupConfirmsPassword(t *testing.T) {
 	for _, confirm := range []string{"passwrod1", ""} {
 		rec := httptest.NewRecorder()
 		app.Routes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader(
-			`{"emailAddress":"ada@example.com","userName":"ada","password":"password1","confirmPassword":"`+confirm+`"}`)))
+			`{"emailAddress":"ada@example.com","userName":"ada","password":"plum-kettle-42","confirmPassword":"`+confirm+`"}`)))
 		page := rec.Body.String()
-		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(page, "Passwords don&#39;t match") || !strings.Contains(page, `value="ada@example.com"`) || strings.Contains(page, "password1") {
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(page, "Passwords don&#39;t match") || !strings.Contains(page, `value="ada@example.com"`) || strings.Contains(page, "plum-kettle-42") {
 			t.Errorf("confirming with %q: %d\n%s", confirm, rec.Code, page)
 		}
 	}

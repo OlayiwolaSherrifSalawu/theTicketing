@@ -12,6 +12,7 @@
         <p class="d" aria-hidden="true"><b><time datetime="{{isoTime .Event.StartTime}}" data-local="day">{{.Event.StartTime.UTC.Format "2"}}</time></b><time datetime="{{isoTime .Event.StartTime}}" data-local="month">{{.Event.StartTime.UTC.Format "January"}}</time></p>
         <h1>{{.Event.EventName}}</h1>
       </div>
+      {{if .Event.Sample}}<p class="sub"><strong>Sample event.</strong> We made it up to show how theTicketing works. It isn't really happening, so please don't turn up.</p>{{end}}
       {{if .Event.IsPrivate}}<p class="sub">Private event. Only people with the invite link can see it.</p>{{end}}
     </div>
   </header>

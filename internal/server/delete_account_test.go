@@ -26,7 +26,7 @@ func TestDeleteAccount(t *testing.T) {
 	app.ErroMessage.SetOutput(io.Discard)
 	router := app.Routes()
 	ctx := context.Background()
-	const password = "password123"
+	const password = "plum-kettle-42"
 
 	newUser := func() *accounts.User {
 		id := uuid.NewString()

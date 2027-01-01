@@ -4,7 +4,7 @@
   <h2>Everything you book, in date order.</h2>
   {{if .Soon}}
   <ul aria-label="Coming up">
-    {{range .Soon}}<li><a href="/event/{{.ID}}" class="hover:underline"><b>{{template "poster_part" (part .Poster "day" "2")}} {{template "poster_part" (part .Poster "month-short" "Jan")}}</b><span class="min-w-0 truncate">{{.Name}}</span></a></li>{{end}}
+    {{range .Soon}}<li><a href="{{.URL}}"{{if .Source}} target="_blank" rel="noopener noreferrer"{{end}} class="hover:underline"><b>{{template "poster_part" (part .Poster "day" "2")}} {{template "poster_part" (part .Poster "month-short" "Jan")}}</b><span class="min-w-0 truncate">{{.Name}}{{if .Sample}} (sample){{end}}</span></a></li>{{end}}
   </ul>
   {{end}}
 </aside>

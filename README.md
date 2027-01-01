@@ -107,7 +107,7 @@ Settings come from environment variables. If a `config.env` file exists in the w
 | `GoogleClientID`, `GoogleClientSecret` | no | – | An OAuth client for [signing in with Google](#signing-in-with-google). Without both, there is no Google button |
 | `SiteURL` | no | `RENDER_EXTERNAL_URL`, then `http://localhost:4000` | The public address that links in emails, and Google, point back to. Set it if you use your own domain |
 | `PORT` | no | `4000` | HTTP port to listen on. Hosting platforms set this. It is separate from the database's `Port`, and the `-port` flag overrides both |
-| `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events |
+| `SeedDemo` | no | – | `true` publishes a set of sample events at startup, owned by an account nobody can log in to. Each one is republished once it has passed, so a demo never runs out of upcoming events. They are labelled as samples, can't be booked, and only reach the home page when there is nothing real to show |
 
 ### Signing in with Google
 
@@ -295,7 +295,7 @@ All request and response bodies are JSON. Timestamps use RFC 3339, for example `
 ```json
 { "userName": "ada", "emailAddress": "ada@example.com", "password": "correct-horse" }
 ```
-- **Rules:** the username is 3–50 characters; the email must be valid (it's stored lowercase); the password is 8–72 bytes.
+- **Rules:** the username is 3–50 characters; the email must be valid (it's stored lowercase); the password is at least 10 characters and at most 72 bytes, and not mostly a common word, a run of keys, or the username or email address.
 - **Errors:** `409` when the email or username is taken. `field` says which.
 
 `POST /login` takes `emailAddress` and `password` (the email match ignores case). Wrong credentials return `401` with a message that doesn't say which field was wrong.

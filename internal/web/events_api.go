@@ -30,6 +30,7 @@ type eventJSON struct {
 	Visibility       string    `json:"visibility"`
 	StreamURL        string    `json:"streamUrl"`
 	InviteToken      string    `json:"inviteToken,omitempty"`
+	Sample           bool      `json:"sample"` // made up, and can't be booked
 }
 
 // newEventJSON includes the invite token only when userID organizes the event.

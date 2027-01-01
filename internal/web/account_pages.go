@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
-	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 )
 
 // The sign-up and login pages, and the terms people agree to. Their forms post JSON, like API clients do.
@@ -26,12 +25,12 @@ func (a *Application) LoginPageHandler(w http.ResponseWriter, r *http.Request) {
 // soon is the next few events, listed beside the sign-up and login forms. It
 // is decoration, so the forms still work when it can't be loaded.
 func (a *Application) soon(r *http.Request) []EventCard {
-	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true, Limit: 4})
+	cards, err := a.upcoming(r, 4)
 	if err != nil {
 		a.logError(err)
 		return nil
 	}
-	return buildEventCards(events)
+	return cards
 }
 
 // LoginFormHandler logs in and sends the browser on to next. A wrong password
