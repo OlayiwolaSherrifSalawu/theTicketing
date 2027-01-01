@@ -27,7 +27,8 @@ func (s *Service) Publish(ctx context.Context, organizerID string, d ticketing.D
 	return e, nil
 }
 
-// List returns public events that match the filter, soonest first.
+// List returns public events that match the filter, soonest first, with
+// sample events last.
 func (s *Service) List(ctx context.Context, f ticketing.Filter) ([]*ticketing.Event, error) {
 	return s.Events.List(ctx, f)
 }
@@ -87,8 +88,12 @@ func (s *Service) Book(ctx context.Context, eventID string, v ticketing.Viewer, 
 	if err := ticketing.CheckQuantity(quantity); err != nil {
 		return nil, err
 	}
-	if _, err := s.Event(ctx, eventID, v); err != nil {
+	e, err := s.Event(ctx, eventID, v)
+	if err != nil {
 		return nil, err
+	}
+	if e.Sample {
+		return nil, ticketing.ErrSample
 	}
 	return s.Bookings.Book(ctx, eventID, v.UserID, quantity)
 }

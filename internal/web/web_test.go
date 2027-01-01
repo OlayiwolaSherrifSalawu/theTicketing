@@ -15,6 +15,7 @@ import (
 	accountsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/app"
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	discoveryapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/app"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	friendsapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/app"
 	friends "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/friends/domain"
 	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
@@ -37,6 +38,17 @@ type noEvents struct{ ticketing.Events }
 
 func (noEvents) List(context.Context, ticketing.Filter) ([]*ticketing.Event, error) { return nil, nil }
 
+// noListings is a store whose cities were fetched lately and had no events.
+type noListings struct{ discovery.Listings }
+
+func (noListings) Claim(context.Context, string) (bool, error) { return false, nil }
+func (noListings) Status(context.Context, string) (discovery.Status, error) {
+	return discovery.Status{}, nil
+}
+func (noListings) Search(context.Context, discovery.Query) ([]discovery.Event, error) {
+	return nil, nil
+}
+
 // noFriends is a store where nobody knows anyone.
 type noFriends struct{ friends.Store }
 
@@ -57,7 +69,7 @@ func newTestApp(t *testing.T) *Application {
 	return &Application{
 		Accounts:    &accountsapp.Service{Tokens: tokens, Users: anyUser{}},
 		Ticketing:   &ticketingapp.Service{Events: noEvents{}},
-		Discovery:   &discoveryapp.Service{},
+		Discovery:   &discoveryapp.Service{Listings: noListings{}},
 		Friends:     &friendsapp.Service{Store: noFriends{}},
 		Templates:   templates,
 		InfoLogger:  log.New(io.Discard, "", 0),
@@ -192,7 +204,7 @@ func TestRejectedBeforeDatabase(t *testing.T) {
 		{"POST", "/events/11111111-1111-1111-1111-111111111111/tickets", `{"quantity":0}`, true, http.StatusUnprocessableEntity, "quantity"},
 		{"POST", "/events/11111111-1111-1111-1111-111111111111/tickets", `{"quantity":11}`, true, http.StatusUnprocessableEntity, "quantity"},
 		{"DELETE", "/tickets/nope", "", true, http.StatusNotFound, ""},
-		{"POST", "/createUser", `{"userName":"ola","emailAddress":"bad","password":"password1"}`, false, http.StatusUnprocessableEntity, "emailAddress"},
+		{"POST", "/createUser", `{"userName":"ola","emailAddress":"bad","password":"plum-kettle-42"}`, false, http.StatusUnprocessableEntity, "emailAddress"},
 		{"GET", "/events?limit=0", "", false, http.StatusBadRequest, "limit"},
 		{"GET", "/events?page=x", "", false, http.StatusBadRequest, "page"},
 	}

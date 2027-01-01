@@ -12,6 +12,7 @@ import (
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
 	accountsdb "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/postgres"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
+	ticketingapp "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/app"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/postgres"
 	"github.com/google/uuid"
@@ -64,6 +65,35 @@ func newEvent(t *testing.T, s store, owner *accounts.User, capacity, available i
 	}
 	t.Cleanup(func() { s.DB.Exec("DELETE FROM events WHERE id = $1", e.Id) })
 	return e
+}
+
+func TestSampleEvents(t *testing.T) {
+	s := openStore(t)
+	ctx := context.Background()
+	owner := newUser(t, s)
+	sample := &ticketing.Event{EventName: "Sample " + uuid.NewString(), Location: "Lagos", StartTime: time.Now().Add(time.Hour),
+		TotalCapacity: 5, AvailableTickets: 5, Category: "Music", OrganizerId: &owner.ID, Sample: true}
+	if err := s.events.Add(ctx, sample); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.DB.Exec("DELETE FROM events WHERE id = $1", sample.Id) })
+	later := newEvent(t, s, owner, 5, 5, time.Now().Add(48*time.Hour))
+	if _, err := s.DB.Exec("UPDATE events SET event_name = $2 WHERE id = $1", later.Id, sample.EventName); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.events.List(ctx, ticketing.Filter{Name: sample.EventName})
+	if err != nil || len(all) != 2 || all[0].Id != later.Id || !all[1].Sample {
+		t.Errorf("all = %+v, %v; want the real event, then the sample", all, err)
+	}
+	onlyReal, err := s.events.List(ctx, ticketing.Filter{Name: sample.EventName, Real: true})
+	if err != nil || len(onlyReal) != 1 || onlyReal[0].Sample {
+		t.Errorf("real = %+v, %v", onlyReal, err)
+	}
+	service := ticketingapp.Service{Events: s.events, Bookings: s.bookings}
+	if _, err := service.Book(ctx, sample.Id, ticketing.Viewer{UserID: owner.ID}, 1); !errors.Is(err, ticketing.ErrSample) {
+		t.Errorf("booking a sample: %v", err)
+	}
 }
 
 func TestEventOwnership(t *testing.T) {

@@ -170,7 +170,7 @@ func TestGoogleSignIn(t *testing.T) {
 
 	// An address that has an account here isn't proof enough: whoever opened
 	// it never had to show that the address was theirs.
-	const password = "password123"
+	const password = "plum-kettle-42"
 	owner, err := app.Accounts.SignUp(ctx, accounts.SignUp{UserName: "o-" + id[:12], EmailAddress: "o" + person.EmailAddress, Password: password})
 	if err != nil {
 		t.Fatal(err)

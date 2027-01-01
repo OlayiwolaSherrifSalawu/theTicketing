@@ -26,19 +26,20 @@ type calendarDay struct {
 // HomePageHandler renders the landing page: a calendar strip of the coming
 // weeks, and the events on it in date order.
 func (a *Application) HomePageHandler(w http.ResponseWriter, r *http.Request) {
-	events, err := a.Ticketing.List(r.Context(), ticketing.Filter{Upcoming: true, Limit: agendaEvents})
+	cards, err := a.upcoming(r, agendaEvents)
 	if err != nil {
 		a.serverError(w, err)
 		return
 	}
-	cards := buildEventCards(events)
-	a.addFriends(r, cards)
 	data := a.pageData(r, "")
 	data["Events"] = cards
 	data["Days"] = calendar(cards, time.Now())
 	data["Categories"] = ticketing.Categories
+	data["Place"] = defaultPlace
+	data["Radius"] = homeRadius
 	if len(cards) > 0 {
 		data["Theme"] = cards[0].Category
+		data["Samples"] = cards[0].Sample
 	}
 	a.render(w, http.StatusOK, "landing.tmpl", data)
 }
@@ -51,7 +52,7 @@ func calendar(cards []EventCard, now time.Time) []calendarDay {
 	first := now.UTC().Truncate(24 * time.Hour)
 	n := stripDays
 	if len(cards) == agendaEvents {
-		n = min(n, dayIndex(first, cards[len(cards)-1].StartTime)+1)
+		n = min(n, dayIndex(first, cards[len(cards)-1].date())+1)
 	}
 	days := make([]calendarDay, n)
 	for i := range days {
@@ -62,7 +63,7 @@ func calendar(cards []EventCard, now time.Time) []calendarDay {
 		}
 	}
 	for i := range cards {
-		at := dayIndex(first, cards[i].StartTime)
+		at := dayIndex(first, cards[i].date())
 		if at < 0 || at >= n {
 			continue
 		}
@@ -73,6 +74,15 @@ func calendar(cards []EventCard, now time.Time) []calendarDay {
 		}
 	}
 	return days
+}
+
+// date is the day the strip puts the event on, as midnight UTC.
+func (c EventCard) date() time.Time {
+	if c.Day() == "" {
+		return c.StartTime.UTC().Truncate(24 * time.Hour)
+	}
+	y, m, d := c.Poster.At.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func dayIndex(first, t time.Time) int {

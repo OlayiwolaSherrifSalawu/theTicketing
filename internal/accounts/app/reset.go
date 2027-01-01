@@ -75,7 +75,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 	if err != nil {
 		return err
 	}
-	if err := accounts.CheckPassword(password); err != nil {
+	if err := accounts.CheckPassword(password, u.UserName, u.EmailAddress); err != nil {
 		return err
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)

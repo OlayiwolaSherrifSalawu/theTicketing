@@ -63,12 +63,12 @@ func TestPasswordReset(t *testing.T) {
 	expect("forgot page", call("GET", "/forgot-password", "", "").Code, 200)
 
 	id := uuid.NewString()
-	u, err := app.Accounts.SignUp(ctx, accounts.SignUp{UserName: "p-" + id[:12], EmailAddress: id + "@example.com", Password: "password1"})
+	u, err := app.Accounts.SignUp(ctx, accounts.SignUp{UserName: "p-" + id[:12], EmailAddress: id + "@example.com", Password: "plum-kettle-42"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Exec("DELETE FROM users WHERE id = $1", u.ID) })
-	login, err := app.Accounts.LogIn(ctx, u.EmailAddress, "password1")
+	login, err := app.Accounts.LogIn(ctx, u.EmailAddress, "plum-kettle-42")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,27 +125,27 @@ func TestPasswordReset(t *testing.T) {
 	expired, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"userID": u.ID, "exp": time.Now().Add(-time.Minute).Unix()}).SignedString([]byte(testSecret))
 	for name, bad := range map[string]string{"empty": "", "garbage": "x.y.z", "a login token": login, "badly signed": expired, "tampered": token(first) + "x"} {
 		expect("page with "+name, call("GET", "/reset-password?token="+url.QueryEscape(bad), "", "").Code, 422)
-		expect("reset with "+name, call("POST", "/reset-password", `{"token":"`+bad+`","password":"password2"}`, "").Code, 422)
+		expect("reset with "+name, call("POST", "/reset-password", `{"token":"`+bad+`","password":"amber-ladder-7"}`, "").Code, 422)
 	}
 	reset := func(l, password string) *httptest.ResponseRecorder {
 		return call("POST", "/reset-password", `{"token":"`+token(l)+`","password":"`+password+`"}`, "")
 	}
-	if short := reset(first, "short"); short.Code != 422 || !strings.Contains(short.Body.String(), "at least 8") || !strings.Contains(short.Body.String(), token(first)) {
+	if short := reset(first, "short"); short.Code != 422 || !strings.Contains(short.Body.String(), "t least 10 characters") || !strings.Contains(short.Body.String(), token(first)) {
 		t.Errorf("short password = %d %s", short.Code, short.Body)
 	}
 	expect("login before the reset", call("GET", "/my/tickets", "", login).Code, 200)
 
-	done := reset(first, "password2")
+	done := reset(first, "amber-ladder-7")
 	expect("reset", done.Code, 200)
 	expect("goes to", done.Header().Get("HX-Redirect"), "/login?msg=password-reset")
 	expect("message", strings.Contains(call("GET", "/login?msg=password-reset", "", "").Body.String(), "Your password has been changed."), true)
 	expect("the same link again", reset(first, "password3").Code, 422)
 	expect("an older unused link", reset(second, "password3").Code, 422)
 	expect("old login", call("GET", "/my/tickets", "", login).Code, http.StatusSeeOther)
-	if _, err := app.Accounts.LogIn(ctx, u.EmailAddress, "password1"); !errors.Is(err, accounts.ErrBadCredentials) {
+	if _, err := app.Accounts.LogIn(ctx, u.EmailAddress, "plum-kettle-42"); !errors.Is(err, accounts.ErrBadCredentials) {
 		t.Errorf("old password: %v", err)
 	}
-	if _, err := app.Accounts.LogIn(ctx, u.EmailAddress, "password2"); err != nil {
+	if _, err := app.Accounts.LogIn(ctx, u.EmailAddress, "amber-ladder-7"); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 }

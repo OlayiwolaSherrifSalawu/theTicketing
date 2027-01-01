@@ -16,10 +16,10 @@
   <div>
     <label for="password" class="label">Password</label>
     <div class="pw">
-      <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" class="field" aria-describedby="password-hint"{{with $errors}}{{if .password}} aria-invalid="true"{{end}}{{end}} />
+      <input id="password" name="password" type="password" required minlength="10" autocomplete="new-password" class="field" aria-describedby="password-hint"{{with $errors}}{{if .password}} aria-invalid="true"{{end}}{{end}} />
       {{template "show_button" "password"}}
     </div>
-    <p id="password-hint" class="hint{{with $errors}}{{if .password}} bad{{end}}{{end}}" aria-live="polite">{{with $errors}}{{if .password}}{{.password}}{{else}}Use at least 8 characters{{end}}{{else}}Use at least 8 characters{{end}}</p>
+    <p id="password-hint" class="hint{{with $errors}}{{if .password}} bad{{end}}{{end}}" aria-live="polite">{{with $errors}}{{if .password}}{{.password}}{{else}}At least 10 characters. Three or four unrelated words work well.{{end}}{{else}}At least 10 characters. Three or four unrelated words work well.{{end}}</p>
   </div>
   <div>
     <label for="confirmPassword" class="label">Confirm password</label>

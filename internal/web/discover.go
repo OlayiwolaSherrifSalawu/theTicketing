@@ -152,7 +152,7 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 
 	// Our own events have no coordinates, so match on the location text.
 	mine, err := a.Ticketing.List(ctx, ticketing.Filter{
-		Name: s.Text, Location: place.Name, Category: s.Category, Upcoming: true, Limit: ticketing.MaxPageSize,
+		Name: s.Text, Location: place.Name, Category: s.Category, Upcoming: true, Real: true, Limit: ticketing.MaxPageSize,
 	})
 	if err != nil {
 		return err
@@ -172,14 +172,8 @@ func (a *Application) discoverResults(r *http.Request, s discoverSearch, place d
 }
 
 func newFoundCard(e discovery.Event, zone *time.Location) foundCard {
-	c := foundCard{Event: e, PriceLabel: "See price", DayLabel: e.StartsAt.In(zone).Format("Mon, 2 Jan 2006"),
+	c := foundCard{Event: e, PriceLabel: listingPrice(e.IsFree), DayLabel: e.StartsAt.In(zone).Format("Mon, 2 Jan 2006"),
 		Poster: web.Poster{At: e.StartsAt.In(zone), Local: e.HasTime}}
-	if e.IsFree != nil {
-		c.PriceLabel = "Paid"
-		if *e.IsFree {
-			c.PriceLabel = "Free"
-		}
-	}
 	c.Distance = "Under 1 km away"
 	if e.DistanceKm >= 1 {
 		c.Distance = fmt.Sprintf("%.0f km away", e.DistanceKm)

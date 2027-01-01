@@ -75,6 +75,15 @@ func (a *Application) currentUserID(r *http.Request) string {
 }
 
 func (a *Application) render(w http.ResponseWriter, status int, page string, data map[string]any) {
+	// Previews of links need whole addresses.
+	picture, _ := data["Picture"].(string)
+	if picture == "" {
+		picture = "/static/img/share.png"
+	}
+	if strings.HasPrefix(picture, "/") {
+		picture = strings.TrimRight(a.Accounts.SiteURL, "/") + picture
+	}
+	data["Picture"] = picture
 	if err := a.Templates.Render(w, status, page, data); err != nil {
 		a.serverError(w, err)
 	}

@@ -20,7 +20,7 @@ var _ ticketing.Events = (*Events)(nil)
 
 // eventColumns is the single column list every event query selects, in
 // the order scanEvent expects.
-const eventColumns = "id, artist_id, location, start_time, available_tickets, tickets_types, event_name, total_capacity, organizer_id, description, category, price_cents, image_url, visibility, invite_token, stream_url"
+const eventColumns = "id, artist_id, location, start_time, available_tickets, tickets_types, event_name, total_capacity, organizer_id, description, category, price_cents, image_url, visibility, invite_token, stream_url, sample"
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -31,7 +31,7 @@ func scanEvent(row rowScanner) (*ticketing.Event, error) {
 	var artistID, organizerID sql.NullString
 	err := row.Scan(&e.Id, &artistID, &e.Location, &e.StartTime, &e.AvailableTickets, &e.TicketsTypes,
 		&e.EventName, &e.TotalCapacity, &organizerID, &e.Description, &e.Category, &e.PriceCents, &e.ImageURL,
-		&e.Visibility, &e.InviteToken, &e.StreamURL)
+		&e.Visibility, &e.InviteToken, &e.StreamURL, &e.Sample)
 	if err != nil {
 		return nil, err
 	}
@@ -63,12 +63,12 @@ func (s *Events) Add(ctx context.Context, e *ticketing.Event) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	stmt := `INSERT INTO events(location, start_time, available_tickets, tickets_types, event_name, total_capacity,
-		organizer_id, description, category, price_cents, image_url, visibility, stream_url)
-		VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, ''), 'public'), $13)
+		organizer_id, description, category, price_cents, image_url, visibility, stream_url, sample)
+		VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE(NULLIF($12, ''), 'public'), $13, $14)
 		RETURNING id, visibility, invite_token`
 	err := s.DB.QueryRowContext(ctx, stmt, e.Location, e.StartTime, e.AvailableTickets, e.TicketsTypes, e.EventName,
 		e.TotalCapacity, e.OrganizerId, e.Description, e.Category, e.PriceCents, e.ImageURL,
-		e.Visibility, e.StreamURL).Scan(&e.Id, &e.Visibility, &e.InviteToken)
+		e.Visibility, e.StreamURL, e.Sample).Scan(&e.Id, &e.Visibility, &e.InviteToken)
 	return translate(err)
 }
 
@@ -94,6 +94,9 @@ func (s *Events) List(ctx context.Context, f ticketing.Filter) ([]*ticketing.Eve
 	if f.Upcoming {
 		stmt += " AND start_time > now()"
 	}
+	if f.Real {
+		stmt += " AND NOT sample"
+	}
 
 	limit := f.Limit
 	if limit <= 0 {
@@ -104,7 +107,7 @@ func (s *Events) List(ctx context.Context, f ticketing.Filter) ([]*ticketing.Eve
 	}
 	offset := max(f.Offset, 0)
 	args = append(args, limit, offset)
-	stmt += " ORDER BY start_time, id LIMIT $" + strconv.Itoa(len(args)-1) + " OFFSET $" + strconv.Itoa(len(args))
+	stmt += " ORDER BY sample, start_time, id LIMIT $" + strconv.Itoa(len(args)-1) + " OFFSET $" + strconv.Itoa(len(args))
 
 	rows, err := s.DB.QueryContext(ctx, stmt, args...)
 	if err != nil {

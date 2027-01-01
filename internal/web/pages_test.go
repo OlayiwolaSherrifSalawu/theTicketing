@@ -11,6 +11,7 @@ import (
 	"time"
 
 	accounts "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/accounts/domain"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	ticketing "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/ticketing/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/web"
 )
@@ -111,6 +112,13 @@ func TestTemplatesRender(t *testing.T) {
 			"Filtered", false, "Query", "", "Location", "", "Category", "Music", "Categories", ticketing.Categories)
 	}
 	cards := buildEventCards([]*ticketing.Event{event})
+	sample := *event
+	sample.Sample = true
+	samples := buildEventCards([]*ticketing.Event{&sample})
+	now := time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC)
+	wat := time.FixedZone("WAT", 3600)
+	listed := listingCards([]discovery.Event{{URL: "https://tickets.example/1", Source: "Eventbrite", Title: "Tech Fest",
+		StartsAt: time.Date(2027, 2, 22, 0, 0, 0, 0, wat)}}, wat, now)
 	form := newEventForm()
 	form.Errors["date"] = "Start time must be in the future."
 
@@ -119,14 +127,17 @@ func TestTemplatesRender(t *testing.T) {
 		data map[string]any
 		want []string
 	}{
-		{"landing.tmpl", with(base(nil), "Theme", "Music", "Events", cards, "Days", calendar(cards, time.Now()), "Categories", ticketing.Categories), []string{`<html lang="en" data-theme="music">`, `href="#e-e1"`, `href="/event/e1"`, "Get tickets, $25.00", "12 left", `href="/events?category=Music"`, `action="/events"`}},
+		{"landing.tmpl", with(base(nil), "Theme", "Music", "Events", cards, "Days", calendar(cards, time.Now()), "Categories", ticketing.Categories), []string{`<html lang="en" data-theme="music">`, `href="#e-e1"`, `href="/event/e1"`, "Get tickets, $25.00", "12 left", `href="/discover?category=Music&amp;km=`, `action="/discover"`}},
 		{"landing.tmpl", with(base(nil), "Events", []EventCard{}, "Days", calendar(nil, time.Now()), "Categories", ticketing.Categories), []string{"No events yet", "Hosting an event", `href="/event/new"`}},
 		{"browse.tmpl", grid(base(nil)), []string{"Log in", "Load more events", `href="/event/e1"`, `value="Music" class="sr-only" checked`}},
 		{"browse.tmpl", grid(base(user)), []string{"My tickets", "Log out", "ada"}},
-		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"Log in to book", "/login?next=%2Fevent%2Fe1", "/signup?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
+		{"event.tmpl", with(base(nil), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, nil, 1, "", "")), []string{"You pay the organizer", "Log in to book", "/login?next=%2Fevent%2Fe1", "/signup?next=%2Fevent%2Fe1", "Jazz &lt;Night&gt;"}},
 		{"event.tmpl", with(base(&accounts.User{ID: "u2"}), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, &accounts.User{ID: "u2"}, 3, "Only 2 left.", "")), []string{"Get tickets", `max="10" value="3"`, `data-totals="$25.00|$50.00|$75.00|`, `aria-live="polite">$75.00<`, "Only 2 left."}},
 		{"event.tmpl", with(base(user), "Event", event, "Card", buildEventCard(event), "Booking", newBookingPanel(event, user, 1, "", "")), []string{"You're the organizer", "38 of 50 tickets sold", "/event/e1/edit"}},
 		{"event.tmpl", with(base(nil), "Event", &past, "Card", buildEventCard(&past), "Booking", newBookingPanel(&past, &accounts.User{ID: "u2"}, 1, "", "")), []string{"already started"}},
+		{"landing.tmpl", with(base(nil), "Place", "Lagos", "Events", listed, "Days", calendar(listed, now), "Picture", "https://site.example/p.png"), []string{"Coming up in Lagos", `href="https://tickets.example/1" target="_blank"`, `data-day="2027-02-22"`, "See it on Eventbrite", `property="og:image" content="https://site.example/p.png"`, `og:title" content="Pick a day`}},
+		{"landing.tmpl", with(base(nil), "Samples", true, "Events", samples, "Days", calendar(samples, now)), []string{"None of them is really happening", "See the sample", "Sample event"}},
+		{"event.tmpl", with(base(nil), "Event", &sample, "Card", samples[0], "Booking", newBookingPanel(&sample, &accounts.User{ID: "u2"}, 1, "", "")), []string{"please don't turn up", "it can't be booked"}},
 		{"manage_event.tmpl", with(base(user), "Form", form), []string{"Create an event", "Start time must be in the future.", `aria-invalid="true"`}},
 		{"manage_event.tmpl", with(base(user), "Form", editEventForm(event)), []string{"Save changes", "Delete event", "38 already sold", `data-utc=`}},
 		{"my_events.tmpl", with(base(user), "Rows", []myEventRow{{Event: event, Card: buildEventCard(event), Sold: 38}}), []string{"38 of 50 sold"}},
@@ -196,6 +207,30 @@ func TestUnauthorizedPageRequests(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"error"`) {
 		t.Errorf("API 404: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestListingCards(t *testing.T) {
+	wat := time.FixedZone("WAT", 3600)
+	now := time.Date(2027, 1, 1, 23, 30, 0, 0, time.UTC) // already 2 January in Lagos
+	day := func(d int) time.Time { return time.Date(2027, 1, d, 0, 0, 0, 0, wat) }
+	cards := listingCards([]discovery.Event{
+		{URL: "1", Title: "Yesterday", StartsAt: day(1)},
+		{URL: "2", Title: "Today", StartsAt: day(2)},
+		{URL: "3", Title: "Just started", StartsAt: now.Add(-time.Minute), HasTime: true},
+		{URL: "4", Title: "Fair", StartsAt: day(5), Venue: "Hall"},
+		{URL: "5", Title: "FAIR", StartsAt: day(5)},
+		{URL: "6", Title: "From a member", StartsAt: day(6), Shared: true},
+	}, wat, now)
+	if len(cards) != 2 || cards[0].Name != "Today" || cards[1].Name != "Fair" {
+		t.Fatalf("cards = %+v", cards)
+	}
+	if cards[0].Day() != "2027-01-02" || cards[0].PriceLabel != "See price" || cards[0].Location != "Lagos" || cards[1].Location != "Hall" {
+		t.Errorf("first = %+v", cards[0])
+	}
+	// Midnight in Lagos is the day before in UTC; the strip keeps the real day.
+	if days := calendar(cards, now); days[1].Event == nil || days[1].Event.Name != "Today" || days[4].Event == nil {
+		t.Errorf("days = %+v", days[:5])
 	}
 }
 

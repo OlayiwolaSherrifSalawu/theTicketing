@@ -87,6 +87,7 @@ func Demo(ctx context.Context, users accounts.Users, events ticketing.Events, no
 			AvailableTickets: d.capacity,
 			PriceCents:       d.priceCents,
 			OrganizerId:      &organizer.ID,
+			Sample:           true,
 		}
 		if err := events.Add(ctx, e); err != nil {
 			return published, err

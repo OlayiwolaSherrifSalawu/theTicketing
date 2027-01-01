@@ -5,6 +5,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{block "title" .}}theTicketing{{end}} · theTicketing</title>
+  {{$summary := or .Summary "Find events around you, book tickets and invite friends."}}
+  <meta name="description" content="{{$summary}}" />
+  <meta property="og:site_name" content="theTicketing" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="{{template "title" .}}" />
+  <meta property="og:description" content="{{$summary}}" />
+  <meta property="og:image" content="{{.Picture}}" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg" />
   <link rel="preload" href="/static/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/static/css/output.css" />

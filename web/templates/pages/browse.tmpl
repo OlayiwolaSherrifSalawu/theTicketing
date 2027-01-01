@@ -7,6 +7,7 @@
   <form id="event-search" class="band" hx-get="/events-partial" hx-target="#events-grid" hx-swap="innerHTML transition:true" hx-trigger="submit, change" action="/events">
     <div class="w">
       <h1>Find an event</h1>
+      <p class="sub">Events published on theTicketing. For listings from other sites, see <a href="/discover" class="underline underline-offset-4">Near you</a>.</p>
       <div class="seek mt-6">
         <input type="search" name="eventName" value="{{.Query}}" aria-label="Event name" placeholder="Event name" class="field" />
         <input type="search" name="location" value="{{.Location}}" aria-label="City or area" placeholder="City or area" class="field" />

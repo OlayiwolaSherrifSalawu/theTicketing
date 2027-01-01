@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"io"
@@ -14,9 +15,16 @@ import (
 	"time"
 
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/database"
+	discovery "github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/discovery/domain"
 	"github.com/OlayiwolaSherrifSalawu/theTicketing.git/internal/web"
 	"github.com/google/uuid"
 )
+
+type nothingListed struct{}
+
+func (nothingListed) City(context.Context, *discovery.City) ([]discovery.Event, error) {
+	return nil, nil
+}
 
 const testSecret = "test-secret-that-is-at-least-32-bytes-long"
 
@@ -39,6 +47,7 @@ func openApp(t *testing.T) (*web.Application, *sql.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	app.Discovery.Finder = nothingListed{} // tests stay off other sites
 	return app, db
 }
 
@@ -137,12 +146,12 @@ func TestEndToEnd(t *testing.T) {
 	signupAndLogin := func(t *testing.T, c client) {
 		t.Helper()
 		name := "u" + strings.ReplaceAll(c.email[:12], "-", "")
-		user := map[string]string{"userName": name, "emailAddress": c.email, "password": "password123"}
+		user := map[string]string{"userName": name, "emailAddress": c.email, "password": "plum-kettle-42"}
 		do(t, c, "POST", "/createUser", user, http.StatusCreated, nil)
 		do(t, c, "POST", "/createUser", user, http.StatusConflict, nil)
 		do(t, c, "POST", "/login", map[string]string{"emailAddress": c.email, "password": "wrong-password"}, http.StatusUnauthorized, nil)
 		var tok map[string]string
-		do(t, c, "POST", "/login", map[string]string{"emailAddress": strings.ToUpper(c.email), "password": "password123"}, http.StatusOK, &tok)
+		do(t, c, "POST", "/login", map[string]string{"emailAddress": strings.ToUpper(c.email), "password": "plum-kettle-42"}, http.StatusOK, &tok)
 		if tok["token"] == "" {
 			t.Fatal("login returned no token")
 		}
@@ -151,7 +160,7 @@ func TestEndToEnd(t *testing.T) {
 	// The sign-up page logs you in and takes you where you were going.
 	newcomer := newClient(t)
 	form, _ := json.Marshal(map[string]string{"userName": "n" + newcomer.email[:8], "emailAddress": newcomer.email,
-		"password": "password123", "confirmPassword": "password123", "next": "/my/tickets"})
+		"password": "plum-kettle-42", "confirmPassword": "plum-kettle-42", "next": "/my/tickets"})
 	joined, err := newcomer.Post(srv.URL+"/signup", "application/json", bytes.NewReader(form))
 	if err != nil {
 		t.Fatal(err)

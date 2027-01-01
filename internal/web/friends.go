@@ -196,7 +196,7 @@ func (a *Application) eventFriends(r *http.Request, e *ticketing.Event, user *ac
 	if user != nil {
 		userID = user.ID
 	}
-	f.MayShare = !e.Started(time.Now()) && e.OpenTo(viewer(r, userID))
+	f.MayShare = !e.Sample && !e.Started(time.Now()) && e.OpenTo(viewer(r, userID))
 	if f.MayShare {
 		f.ShareURL = a.shareURL(r, e)
 		f.WhatsAppURL = whatsAppURL("Come to " + e.EventName + " with me: " + f.ShareURL)
@@ -265,7 +265,9 @@ func (a *Application) InviteFriendHandler(w http.ResponseWriter, r *http.Request
 	if event.IsPrivate() {
 		token = event.InviteToken
 	}
-	if event.Started(time.Now()) {
+	if event.Sample {
+		status, row.Error = http.StatusUnprocessableEntity, "This is a sample event."
+	} else if event.Started(time.Now()) {
 		status, row.Error = http.StatusUnprocessableEntity, "This event has already started."
 	} else if err := a.Friends.Invite(r.Context(), userID, friendID, event.Id, token); err != nil && !errors.Is(err, friends.ErrNotFriends) {
 		a.serverError(w, err)

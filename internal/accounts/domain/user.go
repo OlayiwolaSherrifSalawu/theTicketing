@@ -12,11 +12,6 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	minPasswordBytes = 8
-	maxPasswordBytes = 72 // bcrypt ignores everything past 72 bytes
-)
-
 var (
 	ErrNotFound       = errors.New("account not found")
 	ErrEmailTaken     = errors.New("email address already registered")
@@ -93,7 +88,7 @@ func (s SignUp) Validated() (SignUp, error) {
 	if addr, err := mail.ParseAddress(s.EmailAddress); err != nil || addr.Address != s.EmailAddress {
 		return s, &InvalidError{"emailAddress", "Enter a valid email address."}
 	}
-	return s, CheckPassword(s.Password)
+	return s, CheckPassword(s.Password, s.UserName, s.EmailAddress)
 }
 
 // ValidUserName returns the name tidied up, or an *InvalidError.
@@ -105,17 +100,6 @@ func ValidUserName(name string) (string, error) {
 func checkUserName(name string) error {
 	if n := utf8.RuneCountInString(name); n < 3 || n > 50 {
 		return &InvalidError{"userName", "Username must be 3–50 characters."}
-	}
-	return nil
-}
-
-// CheckPassword returns an *InvalidError for a password nobody may choose.
-func CheckPassword(password string) error {
-	if len(password) < minPasswordBytes {
-		return &InvalidError{"password", "Password must be at least 8 characters long."}
-	}
-	if len(password) > maxPasswordBytes {
-		return &InvalidError{"password", "Password must be at most 72 bytes long."}
 	}
 	return nil
 }
